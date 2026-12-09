@@ -1,0 +1,18 @@
+# Local test bench: Flex Gateway (Local Mode) + httpbin upstream + mock classifier.
+services:
+  local-flex:
+    image: mulesoft/flex-gateway:1.14.4
+    platform: linux/amd64
+    ports:
+      - 8081:8081
+      - 8082:8082
+    volumes:
+      - ./config:/usr/local/share/mulesoft/flex-gateway/conf.d/
+      - ./registration/registration.yaml:/usr/local/share/mulesoft/flex-gateway/conf.d/registration.yaml
+  backend:
+    image: kennethreitz/httpbin
+  classifier:
+    image: python:3.12-alpine
+    command: ["python", "-u", "/app/server.py"]
+    volumes:
+      - ./classifier:/app

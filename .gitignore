@@ -1,0 +1,11 @@
+target/
+.anypoint/
+.DS_Store
+.venv/
+# never commit gateway registrations, credentials or generated configs with secrets
+**/registration/registration.yaml
+**/playground/config/registration.yaml
+**/playground/config/api-*.yaml
+**/.clients.json
+**/results-*.json
+**/extra-*.json

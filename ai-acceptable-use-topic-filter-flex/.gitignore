@@ -1,0 +1,7 @@
+target/
+playground/registration/registration.yaml
+playground/config/registration.yaml
+playground/config/api-*.yaml
+playground/live-test/.clients.json
+playground/live-test/results-*.json
+playground/live-test/extra-*.json

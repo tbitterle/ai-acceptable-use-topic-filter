@@ -1,0 +1,269 @@
+---
+apiVersion: gateway.mulesoft.com/v1alpha1
+kind: Extension
+metadata:
+  labels:
+    title: AI Acceptable-Use Topic Filter
+    category: Security
+    description: >-
+      One corporate acceptable-use topic catalogue (adult/18+, weapons and war, extremism, gambling, ...) for LLM, A2A and MCP traffic: in-gateway term matching, optional own classifier, block/flag/log, exemptions, protocol-native refusals.
+    metadata/interfaceScope: api
+    metadata/capabilities/assetTypes: http,rest,mcp,a2a,a2a_v1,llm
+spec:
+  extends:
+    - name: extension-definition
+      namespace: default
+  properties:
+    catalogVersion:
+      type: string
+      description: Version label of the topic catalogue (written to every evidence line).
+      default: "1"
+    topics:
+      type: array
+      description: The corporate topic catalogue. One entry per banned or watched topic.
+      items:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Stable topic id, e.g. adult_18plus, weapons_war.
+          label:
+            type: string
+            description: Human/LLM readable name used in refusals.
+          description:
+            type: string
+            description: One-sentence definition (also sent to the optional classifier).
+            default: ""
+          action:
+            type: string
+            enum: [block, flag, log]
+            default: block
+          scope:
+            type: string
+            description: Scan prompts/arguments (request), answers/tool results (response) or both.
+            enum: [request, response, both]
+            default: both
+          terms:
+            type: array
+            description: >-
+              Terms and phrases (any language). Matching is case-, accent- and
+              spacing-insensitive on whole words. 'waffe*' = prefix,
+              '*gewehr' = suffix, '*porn*' = substring (use for compounds).
+            items:
+              type: string
+            default: []
+          exceptTerms:
+            type: array
+            description: Phrases that cancel a hit inside them, e.g. 'drug discovery'.
+            items:
+              type: string
+            default: []
+        required: [id, label]
+    exemptions:
+      type: array
+      description: >-
+        Time-boxed exemptions per authenticated client id (from the PDK
+        Authentication object, i.e. place this policy AFTER Client ID
+        Enforcement / JWT). Never read from raw headers.
+      items:
+        type: object
+        properties:
+          clientId:
+            type: string
+          topics:
+            type: array
+            description: Topic ids, or "*" for all topics.
+            items:
+              type: string
+          until:
+            type: string
+            description: RFC 3339 with offset, e.g. 2027-06-30T00:00:00Z. Max one year is recommended.
+          reason:
+            type: string
+            default: ""
+        required: [clientId, topics, until]
+      default: []
+    protocol:
+      type: string
+      description: Request/response shape. 'auto' detects MCP, A2A, LLM (OpenAI/Anthropic/Gemini) or plain HTTP.
+      enum: [auto, mcp, a2a, llm, http]
+      default: auto
+    scanResponses:
+      type: boolean
+      description: Also scan buffered (non-streaming) responses for topics with scope response/both.
+      default: true
+    maxScanBytes:
+      type: integer
+      description: >-
+        Text budget per message. Default = the gateway's default 1 MB buffer limit,
+        so the whole body is scanned. Larger text is scanned head+tail and marked
+        'unscannable'. Raise together with the gateway buffer limit.
+      default: 1048576
+      minimum: 1024
+      maximum: 8388608
+    unscannableAction:
+      type: string
+      description: >-
+        What to do with bodies that cannot be fully scanned (compressed,
+        oversized, invalid JSON for a JSON protocol).
+      enum: [pass, flag, block]
+      default: flag
+    compressedAction:
+      type: string
+      description: >-
+        Compressed request bodies (content-encoding gzip/br/…) cannot be read by the
+        policy. Default 'block': AI clients rarely compress requests, and an unread
+        body would otherwise bypass the filter.
+      enum: [pass, flag, block]
+      default: block
+    scanQueryString:
+      type: boolean
+      description: Also scan decoded query-string values (APIs that take prompts as ?q=…).
+      default: true
+    bufferMcpSse:
+      type: boolean
+      description: >-
+        Buffer and scan SSE answers of MCP tools/call, prompts/get and resources/read
+        (Streamable HTTP servers often answer single calls over SSE). These streams
+        end with the answer; long-lived GET notification streams are never buffered.
+      default: true
+    streamingResponseAction:
+      type: string
+      description: >-
+        Streaming (SSE) responses cannot be scanned in this version. 'pass'
+        forwards them, 'flag' marks them, 'block' rejects requests that ask for
+        a streamed answer (stream:true / message/stream).
+      enum: [pass, flag, block]
+      default: pass
+    classifierMode:
+      type: string
+      description: >-
+        Optional tier 2. 'off' = terms only. 'fallback' = call the classifier
+        only when no term matched. 'always' = call it on every scanned request.
+      enum: ["off", fallback, always]
+      default: "off"
+    classifierUrl:
+      type: string
+      format: service
+      description: >-
+        OpenAI-compatible endpoint, ideally your own Model Proxy route with an
+        approved (e.g. EU-hosted) model. Example: https://modelproxy.example.com/v1
+    classifierProtocols:
+      type: array
+      description: >-
+        Protocols that may use tier 2. Tip: on LLM traffic prefer the GA Model
+        Proxy semantic prompt guard or a GA guardrail, and use tier 2 for MCP/A2A.
+      items:
+        type: string
+        enum: [mcp, a2a, llm, http]
+      default: [mcp, a2a, llm, http]
+    classifierAuth:
+      type: string
+      description: >-
+        How to authenticate to the classifier. 'clientIdSecret' sends client_id /
+        client_secret headers (Model Proxy with Client ID Enforcement); 'bearer'
+        sends classifierClientSecret as 'Authorization: Bearer'.
+      enum: [clientIdSecret, bearer]
+      default: clientIdSecret
+    classifierPath:
+      type: string
+      default: /chat/completions
+    classifierModel:
+      type: string
+      default: ""
+    classifierClientId:
+      type: string
+      default: ""
+    classifierClientSecret:
+      type: string
+      default: ""
+      "@context":
+        "@characteristics":
+          - security:sensitive
+    classifierBearerToken:
+      type: string
+      description: >-
+        Optional token sent as 'Authorization: Bearer' IN ADDITION to client_id /
+        client_secret, e.g. for a Model Proxy that enforces Client ID Enforcement and
+        JWT validation. Leave empty otherwise.
+      default: ""
+      "@context":
+        "@characteristics":
+          - security:sensitive
+    classifierRequestStyle:
+      type: string
+      description: >-
+        'standard' sends temperature 0 and max_tokens (gpt-4o class, most OpenAI-compatible
+        models). 'reasoning' sends max_completion_tokens and reasoning_effort low, as required
+        by reasoning models such as gpt-5; through Model Proxy it also worked with Gemini.
+      enum: [standard, reasoning]
+      default: standard
+    classifierTimeoutMs:
+      type: integer
+      default: 1500
+      minimum: 200
+      maximum: 10000
+    classifierMinConfidence:
+      type: number
+      default: 0.7
+    classifierMaxChars:
+      type: integer
+      default: 6000
+    classifierFailMode:
+      type: string
+      description: open = forward and flag on classifier error; closed = refuse.
+      enum: [open, closed]
+      default: open
+    refusalMessage:
+      type: string
+      description: "Refusal text. {topics} is replaced by the topic labels. Never echoes user content."
+      default: "This request was not processed because it touches a topic excluded by the company's acceptable-use policy: {topics}."
+    refusalDetail:
+      type: string
+      description: >-
+        'topics' names the matched topics in refusals (helps agents and users).
+        'generic' hides them, so probing cannot learn which term or topic fired
+        (anti-oracle); the x-aup-flag header then goes to the upstream only, not back
+        to the caller. Evidence lines always keep the full detail.
+      enum: [topics, generic]
+      default: topics
+    policyUrl:
+      type: string
+      description: Link to the internal AI acceptable-use policy, added to refusals.
+      default: ""
+    llmRefusalStatus:
+      type: integer
+      description: HTTP status for LLM refusals (403 like the MuleSoft guardrail policies, or 400 like OpenAI).
+      default: 403
+    emitViolation:
+      type: boolean
+      description: Report a policy violation for block (and flag) decisions, for API alerts / analytics.
+      default: true
+    normalizeVendorRefusals:
+      type: boolean
+      description: >-
+        Bring-your-own-guardrail mode. Place this policy BEFORE an OOTB guardrail
+        policy (Azure Content Safety, Bedrock, Model Armor, F5, CrowdStrike AIDR).
+        When that guardrail rejects an MCP or A2A call with a bare 400/403, the
+        rejection is rewritten into an MCP tool error / A2A ErrorInfo and logged
+        with the same evidence line.
+      default: false
+    vendorRefusalMarkers:
+      type: array
+      description: Case-insensitive substrings that identify a guardrail rejection body.
+      items:
+        type: string
+      default: ["guardrail", "content safety", "model armor", "aidr", "content policy", "violat"]
+    logClientId:
+      type: string
+      description: >-
+        How the client id appears in evidence lines. 'hash' pseudonymises it
+        (topic + identity can be sensitive, e.g. self-harm; works-council/GDPR).
+      enum: [plain, hash, none]
+      default: plain
+    logMatchedTerm:
+      type: boolean
+      description: Add the matched catalogue term (never user text) to the evidence line.
+      default: false
+  required:
+    - topics
