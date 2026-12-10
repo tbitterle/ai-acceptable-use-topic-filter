@@ -9,3 +9,5 @@ target/
 **/.clients.json
 **/results-*.json
 **/extra-*.json
+**/__pycache__/
+**/playground/config/custom-policies/

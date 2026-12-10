@@ -181,8 +181,26 @@ fn fold(c: char) -> Option<&'static str> {
         'ź' | 'ż' | 'ž' => "z",
         'þ' => "th",
         'ð' => "d",
-        _ => return None,
+        _ => return table_fold(c),
     })
+}
+
+/// Base ASCII letter of every precomposed Latin letter in Latin-1 Supplement, Latin
+/// Extended-A/B (U+00C0..U+024F) and Latin Extended Additional (U+1E00..U+1EFF), from the
+/// Unicode canonical decomposition ('.' = no single ASCII base). Generated with Python
+/// `unicodedata.normalize("NFD", c)[0]`; closes precomposed-accent bypasses such as "ṕörn".
+const LATIN_C0_24F: &str = "aaaaaa.ceeeeiiii.nooooo..uuuuy..aaaaaa.ceeeeiiii.nooooo..uuuuy.yaaaaaaccccccccdd..eeeeeeeeeegggggggghh..iiiiiiiii...jjkk.llllll....nnnnnn...oooooo..rrrrrrsssssssstttt..uuuuuuuuuuuuwwyyyzzzzzz.................................oo.............uu............................aaiioouuuuuuuuuu.aaaa....ggkkoooo..j...gg..nnaa....aaaaeeeeiiiioooorrrruuuusstt..hh......aaeeooooooooyy............................";
+const LATIN_1E00_1EFF: &str = "aabbbbbbccddddddddddeeeeeeeeeeffgghhhhhhhhhhiiiikkkkkkllllllllmmmmmmnnnnnnnnoooooooopppprrrrrrrrssssssssssttttttttuuuuuuuuuuvvvvwwwwwwwwwwxxxxyyzzzzzzhtwy......aaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeeeeeeeeeiiiioooooooooooooooooooooooouuuuuuuuuuuuuuyyyyyyyy......";
+const ASCII_LOWER: [&str; 26] = ["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z"];
+
+fn table_fold(c: char) -> Option<&'static str> {
+    let u = c as u32;
+    let b = match u {
+        0x00C0..=0x024F => LATIN_C0_24F.as_bytes()[(u - 0x00C0) as usize],
+        0x1E00..=0x1EFF => LATIN_1E00_1EFF.as_bytes()[(u - 0x1E00) as usize],
+        _ => return None,
+    };
+    if b.is_ascii_lowercase() { Some(ASCII_LOWER[(b - b'a') as usize]) } else { None }
 }
 
 /// Characters that render as nothing (or only change direction/style) and are used to split
@@ -413,6 +431,15 @@ mod tests {
         assert!(hit(&t, "p0rn site"));
         assert!(hit(&t, "por\u{200B}n"));
         assert!(hit(&t, "PÖRN"), "accent fold");
+    }
+
+    #[test]
+    fn c09b_precomposed_latin_extended() {
+        let t = [topic("adult_18plus", &["porn*"], &[])];
+        assert!(hit(&t, "show \u{1E55}\u{F6}rn"), "precomposed p-acute (Latin Ext. Additional)");
+        assert!(hit(&t, "p\u{1ECD}rn"), "o with dot below");
+        assert!(hit(&t, "P\u{1ECC}RN"), "uppercase O with dot below");
+        assert!(hit(&t, "\u{1E57}\u{01ED}rn"), "p-dot-above + o-ogonek-macron (Latin Ext-B)");
     }
 
     #[test]

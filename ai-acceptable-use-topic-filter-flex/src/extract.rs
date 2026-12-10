@@ -53,7 +53,60 @@ const A2A_METHODS: &[&str] = &[
     "tasks/resubscribe",
     "GetTask",
     "CancelTask",
+    // A2A v1.0 JSON-RPC names (Tommaso review T3: v0.3 and v1.0 detected by method)
+    "ListTasks",
+    "SubscribeToTask",
+    "GetExtendedAgentCard",
+    "agent/getAuthenticatedExtendedCard",
+    "CreateTaskPushNotificationConfig",
+    "GetTaskPushNotificationConfig",
+    "ListTaskPushNotificationConfig",
+    "DeleteTaskPushNotificationConfig",
+    "tasks/pushNotificationConfig/set",
+    "tasks/pushNotificationConfig/get",
+    "tasks/pushNotificationConfig/list",
+    "tasks/pushNotificationConfig/delete",
 ];
+
+/// A2A v1.0 HTTP+JSON/REST binding (`POST /message:send`, `/message:stream`, `/tasks/{id}`) and
+/// the well-known card: A2A without JSON-RPC, so it is detected by path.
+pub fn a2a_path(p: &str) -> bool {
+    let p = p.split('?').next().unwrap_or(p);
+    p.contains("/.well-known/agent") || p.ends_with("/message:send") || p.ends_with("/message:stream") || p.contains("/v1/message:")
+}
+
+/// Paths that clearly carry AI traffic even without a protocol header (MCP Streamable HTTP
+/// endpoint, LLM APIs, A2A REST binding). Used to decide whether a body must be buffered.
+pub fn ai_path(p: &str) -> bool {
+    let p = p.split('?').next().unwrap_or(p);
+    p.ends_with("/mcp") || p.contains("/mcp/") || a2a_path(p) || llm_path(p)
+}
+
+fn llm_path(p: &str) -> bool {
+    p.contains("/chat/completions")
+        || p.ends_with("/completions")
+        || p.contains("/responses")
+        || p.ends_with("/messages")
+        || p.contains(":generateContent")
+        || p.contains(":streamGenerateContent")
+        || p.contains("/embeddings")
+}
+
+/// Content types that never carry scannable prompt text (Tommaso review T2). Absent, JSON,
+/// text/*, XML and form bodies are always scanned.
+pub fn is_binary_content_type(ct: &str) -> bool {
+    let ct = ct.split(';').next().unwrap_or("").trim();
+    if ct.is_empty() {
+        return false;
+    }
+    ct.starts_with("multipart/")
+        || ct.starts_with("image/")
+        || ct.starts_with("audio/")
+        || ct.starts_with("video/")
+        || ct.starts_with("font/")
+        || matches!(ct, "application/octet-stream" | "application/pdf" | "application/zip" | "application/gzip"
+            | "application/x-tar" | "application/x-7z-compressed" | "application/vnd.rar" | "application/wasm")
+}
 
 fn is_mcp_method(m: &str) -> bool {
     m == "initialize"
@@ -82,17 +135,11 @@ pub fn detect(configured: &str, info: &ReqInfo) -> Proto {
     if info.mcp_header {
         return Proto::Mcp;
     }
-    if info.a2a_header {
+    if info.a2a_header || a2a_path(info.path) {
         return Proto::A2a;
     }
     let p = info.path;
-    let llm_path = p.contains("/chat/completions")
-        || p.ends_with("/completions")
-        || p.contains("/responses")
-        || p.ends_with("/messages")
-        || p.contains(":generateContent")
-        || p.contains(":streamGenerateContent")
-        || p.contains("/embeddings");
+    let llm_path = llm_path(p);
     let llm_body = info.body.map_or(false, |b| {
         b.get("messages").map_or(false, |m| m.is_array()) || b.get("contents").map_or(false, |c| c.is_array())
     });
@@ -258,7 +305,8 @@ pub fn request_text(proto: Proto, body: &Value, sink: &mut Sink) -> bool {
             }
         }
         Proto::A2a => {
-            if let Some(msg) = body.pointer("/params/message") {
+            // JSON-RPC (v0.3 + v1.0): params.message; v1.0 HTTP+JSON binding: message at the root.
+            if let Some(msg) = body.pointer("/params/message").or_else(|| body.get("message").filter(|m| m.is_object())) {
                 if let Some(parts) = msg.get("parts") {
                     all_strings(parts, sink, 0);
                 }
@@ -418,7 +466,10 @@ pub fn response_text(proto: Proto, body: &Value, sink: &mut Sink) {
 pub fn wants_stream(proto: Proto, body: &Value, path: &str) -> bool {
     match proto {
         Proto::Llm => body.get("stream").and_then(|s| s.as_bool()).unwrap_or(false) || path.contains(":streamGenerateContent"),
-        Proto::A2a => matches!(body.get("method").and_then(|m| m.as_str()), Some("message/stream" | "SendStreamingMessage")),
+        Proto::A2a => {
+            matches!(body.get("method").and_then(|m| m.as_str()), Some("message/stream" | "SendStreamingMessage"))
+                || path.split('?').next().unwrap_or(path).ends_with("/message:stream")
+        }
         _ => false,
     }
 }

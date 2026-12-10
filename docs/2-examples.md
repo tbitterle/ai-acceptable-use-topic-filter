@@ -49,6 +49,22 @@ refusalDetail: generic   # one refusal for every topic; flag header goes to the 
 policyUrl: https://intranet.example.com/ai-acceptable-use
 ```
 
+## 5. Plain REST API that also receives file uploads
+JSON bodies and query strings are scanned. Binary and multipart uploads are not buffered and are forwarded with a flag, so they cost no gateway memory.
+
+```yaml
+protocol: auto
+unscannableAction: flag      # uploads get x-aup-flag: aup_unscannable; use block to refuse them
+compressedAction: block      # gzip/br request bodies cannot be read
+emitViolation: true          # one Policy Violation per blocked call, none for flags
+```
+
+## 6. Block streamed answers where the answer itself must be scanned
+```yaml
+scanResponses: true
+streamingResponseAction: block   # refuses stream:true / message/stream / SendStreamingMessage requests
+```
+
 ## What callers receive when a request is blocked
 **MCP `tools/call`** returns an HTTP 200 tool result with `isError: true`, and the same JSON-RPC id is kept:
 ```json

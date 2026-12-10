@@ -117,8 +117,15 @@ fn evidence(s: &Settings, e: Evidence) {
     }
 }
 
+/// Tommaso review T1 (Sunset #1): a Policy Violation is a real enforcement event only.
+/// `flag` / `log` decisions never emit one (a busy asset would otherwise flood Policy
+/// Violation alerts and mask other policies); they stay visible in `x-aup-flag` + evidence.
+pub(crate) fn violation_wanted(emit: bool, decision: &str) -> bool {
+    emit && decision == "block"
+}
+
 fn violation(s: &Settings, pv: &PolicyViolations, client: &(Option<String>, Option<String>)) {
-    if !s.emit_violation || pv.policy_violation().is_some() {
+    if !violation_wanted(s.emit_violation, "block") || pv.policy_violation().is_some() {
         return;
     }
     match client {
@@ -157,7 +164,9 @@ fn refusal_reply(s: &Settings, proto: Proto, req: Option<&Value>, method: Option
     refusal::build(proto, req, method, &refusal::Refusal { message: &msg, topic_ids: &ids, policy_url: &s.policy_url, llm_status: s.llm_status })
 }
 
-fn to_response(r: refusal::Reply) -> Response {
+/// Request-side refusal (answered locally, upstream not called).
+fn to_response(mut r: refusal::Reply) -> Response {
+    r.headers.push(("x-aup-direction".into(), "request".into()));
     Response::new(r.status).with_headers(r.headers).with_body(r.body)
 }
 
@@ -276,7 +285,7 @@ async fn request_filter(
     pv: &PolicyViolations,
 ) -> Flow<Ctx> {
     let hs = state.into_headers_state().await;
-    let (method, path, mcp_header, a2a_header, enc) = {
+    let (method, path, mcp_header, a2a_header, enc, ctype, clen) = {
         let h = hs.handler();
         // A client must never be able to pre-set the flag header the upstream may trust.
         h.remove_header(FLAG_HEADER);
@@ -286,6 +295,8 @@ async fn request_filter(
             h.header("mcp-protocol-version").is_some() || h.header("mcp-session-id").is_some(),
             h.header("a2a-version").is_some() || h.header("x-a2a-version").is_some(),
             h.header("content-encoding"),
+            h.header("content-type").unwrap_or_default().to_ascii_lowercase(),
+            h.header("content-length").and_then(|v| v.trim().parse::<usize>().ok()),
         )
     };
     let who = client_of(&auth);
@@ -301,6 +312,39 @@ async fn request_filter(
     if !has_body && query_text.trim().is_empty() {
         let proto = extract::detect(&s.protocol, &ReqInfo { path: &path, mcp_header, a2a_header, body: None });
         return Flow::Continue(base_ctx(proto));
+    }
+
+    // Tommaso review T2 (Sunset #2): do not buffer bodies that carry no prompt text. Only on
+    // plain HTTP traffic (configured `http`, or `auto` with no MCP/A2A/LLM signal in headers or
+    // path) and only for binary/multipart content types. AI traffic is always buffered, whatever
+    // its content type, so a prompt sent as application/octet-stream cannot bypass the scan.
+    if has_body && query_text.trim().is_empty() {
+        let header_proto = extract::detect(&s.protocol, &ReqInfo { path: &path, mcp_header, a2a_header, body: None });
+        if header_proto == Proto::Http && !extract::ai_path(&path) && extract::is_binary_content_type(&ctype) {
+            let mut ctx = base_ctx(Proto::Http);
+            if !s.unscannable_pass {
+                let syn = [UNSCANNABLE];
+                if s.unscannable == Action::Block {
+                    evidence(&s, Evidence {
+                        dir: Dir::Request, proto: Proto::Http, method: &method, decision: "block", hits: &[], exempted: &[],
+                        synthetic: &syn, client_id: who.0.as_deref(), scanned: 0, truncated: false,
+                    });
+                    violation(&s, pv, &who);
+                    return Flow::Break(to_response(refusal_reply(&s, Proto::Http, None, None, &[], &syn)));
+                }
+                if s.unscannable == Action::Flag {
+                    hs.handler().set_header(FLAG_HEADER, UNSCANNABLE);
+                    ctx.flags.push(UNSCANNABLE.into());
+                }
+                evidence(&s, Evidence {
+                    dir: Dir::Request, proto: Proto::Http, method: &method,
+                    decision: if s.unscannable == Action::Flag { "flag" } else { "log" }, hits: &[], exempted: &[],
+                    synthetic: &syn, client_id: who.0.as_deref(), scanned: 0, truncated: clen.map_or(false, |l| l > s.max_scan_bytes),
+                });
+            }
+            ctx.scan_response = false; // binary in, binary out: the response is not text either
+            return Flow::Continue(ctx);
+        }
     }
 
     // Buffer headers + body atomically: we may answer locally and must not race the upstream.
@@ -423,9 +467,7 @@ async fn request_filter(
     }
     if !flags.is_empty() {
         h.set_header(FLAG_HEADER, &flags.join(","));
-        if s.emit_violation {
-            violation(&s, pv, &who);
-        }
+        // No Policy Violation for flags (T1): only blocks are enforcement events.
     }
     if !hits.is_empty() || !flags.is_empty() || !exempted.is_empty() {
         let decision = if !flags.is_empty() { "flag" } else if !hits.is_empty() { "log" } else { "exempt" };
@@ -452,8 +494,10 @@ fn has_marker(s: &Settings, body: &[u8]) -> bool {
     s.vendor_markers.iter().any(|m| lower.contains(m.as_str()))
 }
 
+/// Response-side refusal (the upstream answered; its answer is replaced).
 fn rewrite(h: &dyn HeadersBodyHandler, r: refusal::Reply) {
     h.set_header(":status", &r.status.to_string());
+    h.set_header("x-aup-direction", "response");
     for (k, v) in &r.headers {
         if k != "content-length" {
             h.set_header(k, v);

@@ -1,16 +1,25 @@
-# Live test harness
-Runs the same suites used for the test report against any gateway that hosts the policy in front of an
-httpbin-style echo (`/anything/`). Python 3.10+, `pip install pyyaml`.
+# Live test harness (A2D mock upstreams)
+Every upstream is an **A2D mock** (no httpbin, no echo container). Each mock answers with an `UPSTREAM_SAW_*`
+marker chosen by conditional scenarios, so a governed call proves what reached the upstream:
+
+| Marker | Meaning |
+|---|---|
+| `UPSTREAM_SAW_CLEAN` | clean call forwarded |
+| `UPSTREAM_SAW_FLAGGED` / `UPSTREAM_SAW_FLAG_HEADER` | flag topic forwarded / `x-aup-flag` header reached the upstream |
+| `UPSTREAM_SAW_BLOCKED_TOPIC` | a blocked term reached the upstream (must never appear through the gateway, except for exemptions) |
+| `UPSTREAM_SAW_RESPCANARY` / `UPSTREAM_SAW_RESPADULT` | the mock answers with a response-side trigger |
+
+Refusals carry `x-aup-direction: request|response`, so request- and response-side blocks are told apart.
+Python 3.10+, `pip install pyyaml`.
 
 | Script | What it does |
 |---|---|
-| `gen_local_config.py` | writes the local Flex config from the starter catalogue (tier 1 on :8081, optional tier 2 on :8082 from env vars) |
-| `suite.py <base-url>` | positive, negative, hack and documented-limit cases (52) |
-| `exempt_suite.py <base-url>` | exemptions behind Client ID Enforcement; needs a clients file (`CLIENTS_FILE`, keys `exempt`/`regular` with `clientId`/`clientSecret`) |
-| `extra.py <base-url> oracle\|load\|lat` | brute-force oracle, parallel load, latency |
-| `t2_real.py <base-url>` | tier 2 against a real model: rephrased requests vs benign look-alikes |
+| `gen_local_config.py` | writes `../config/api.yaml` for Local Mode: one instance per protocol (env `A2D_LLM`, `A2D_MCP`, `A2D_A2A03`, `A2D_A2A10`, `A2D_REST`, optional `A2D_CLASSIFIER` → tier 2 on :8086) |
+| `suite.py` | positive, negative, response, 26 hack, review (T1–T3) and limit cases; env `AUP_LLM`, `AUP_MCP`, `AUP_A2A03`, `AUP_A2A10`, `AUP_REST` |
+| `t2_suite.py` | tier 2 against an A2D classifier mock (paraphrases, benign, low confidence, timeout/503); `FAIL_MODE=open\|closed` |
+| `exempt_suite.py` | exemptions + generic refusal behind Client ID Enforcement; `CLIENTS_FILE` with `exempt`/`regular` apps |
 
-Notes:
-- An echo backend returns the request in its response, so with `scanResponses: true` request-side misses are
-  caught on the way back. Use `scanResponses: false` for request-side numbers.
-- `AS_CLIENT=<key>` adds that client's credentials to every request.
+Known A2D limits:
+- **A2D LLM mocks send `Content-Type` twice.** Managed Omni Gateway answers 500 when such a mock is the upstream, so the LLM upstream is an A2D **REST** mock in the OpenAI chat-completions shape. As the tier 2 *classifier* (called by the policy's HTTP client), the LLM mock works.
+- **All A2D answers are chunked** (no `Content-Length`). Response-side scanning works on them (R01–R05).
+- **Shared-tenant rate limit:** `send()` backs off and retries on "Rate limit exceeded".

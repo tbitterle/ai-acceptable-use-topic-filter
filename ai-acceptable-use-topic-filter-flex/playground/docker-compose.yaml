@@ -1,18 +1,18 @@
-# Local test bench: Flex Gateway (Local Mode) + httpbin upstream + mock classifier.
+# Local test bench: Flex Gateway (Local Mode) in front of A2D mocks (see live-test/gen_local_config.py).
+# Host ports are configurable so several benches can run side by side (AUP_PORT_BASE, default 18084).
+name: altura-aup-a2d-local
 services:
   local-flex:
     image: mulesoft/flex-gateway:1.14.4
     platform: linux/amd64
+    container_name: altura-aup-a2d-local-flex
     ports:
-      - 8081:8081
-      - 8082:8082
+      - ${AUP_P1:-18084}:8081
+      - ${AUP_P2:-18184}:8082
+      - ${AUP_P3:-18284}:8083
+      - ${AUP_P4:-18384}:8084
+      - ${AUP_P5:-18484}:8085
+      - ${AUP_P6:-18584}:8086
     volumes:
       - ./config:/usr/local/share/mulesoft/flex-gateway/conf.d/
       - ./registration/registration.yaml:/usr/local/share/mulesoft/flex-gateway/conf.d/registration.yaml
-  backend:
-    image: kennethreitz/httpbin
-  classifier:
-    image: python:3.12-alpine
-    command: ["python", "-u", "/app/server.py"]
-    volumes:
-      - ./classifier:/app

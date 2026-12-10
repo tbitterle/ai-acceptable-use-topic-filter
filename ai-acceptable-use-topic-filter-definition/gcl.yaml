@@ -36,6 +36,7 @@ spec:
             default: ""
           action:
             type: string
+            description: block = refuse locally (upstream not called); flag = forward with x-aup-flag; log = evidence line only.
             enum: [block, flag, log]
             default: block
           scope:
@@ -70,6 +71,7 @@ spec:
         properties:
           clientId:
             type: string
+            description: Authenticated client id (from Client ID Enforcement or JWT placed before this policy).
           topics:
             type: array
             description: Topic ids, or "*" for all topics.
@@ -80,6 +82,7 @@ spec:
             description: RFC 3339 with offset, e.g. 2027-06-30T00:00:00Z. Max one year is recommended.
           reason:
             type: string
+            description: Free text written to the evidence line, e.g. ticket and approver.
             default: ""
         required: [clientId, topics, until]
       default: []
@@ -104,8 +107,9 @@ spec:
     unscannableAction:
       type: string
       description: >-
-        What to do with bodies that cannot be fully scanned (compressed,
-        oversized, invalid JSON for a JSON protocol).
+        What to do with bodies that cannot be fully scanned (oversized text, and
+        binary or multipart uploads on plain HTTP APIs, which are not buffered).
+        AI traffic (MCP, A2A, LLM) is always buffered and scanned.
       enum: [pass, flag, block]
       default: flag
     compressedAction:
@@ -147,7 +151,7 @@ spec:
       format: service
       description: >-
         OpenAI-compatible endpoint, ideally your own Model Proxy route with an
-        approved (e.g. EU-hosted) model. Example: https://modelproxy.example.com/v1
+        approved model (e.g. European-hosted). Example: https://modelproxy.example.com/v1
     classifierProtocols:
       type: array
       description: >-
@@ -167,15 +171,19 @@ spec:
       default: clientIdSecret
     classifierPath:
       type: string
+      description: Path appended to classifierUrl, e.g. /chat/completions or /<llm-proxy-label>/chat/completions.
       default: /chat/completions
     classifierModel:
       type: string
+      description: Model name sent in the request; leave empty when the route (e.g. a Model Proxy) picks the model.
       default: ""
     classifierClientId:
       type: string
+      description: client_id of the client app that may call the classifier route (classifierAuth clientIdSecret).
       default: ""
     classifierClientSecret:
       type: string
+      description: client_secret for clientIdSecret, or the token for bearer. Sensitive; masked in API Manager.
       default: ""
       "@context":
         "@characteristics":
@@ -200,14 +208,19 @@ spec:
       default: standard
     classifierTimeoutMs:
       type: integer
+      description: >-
+        Timeout of the classifier call. Hosted models through Model Proxy answered in 1.1-1.7 s in our tests,
+        so use 3000 or more; on timeout classifierFailMode applies.
       default: 1500
       minimum: 200
       maximum: 10000
     classifierMinConfidence:
       type: number
+      description: Minimum confidence (0-1) the classifier must report for a topic to count as a hit.
       default: 0.7
     classifierMaxChars:
       type: integer
+      description: Maximum characters sent to the classifier (500-50000); longer text is sent as head + tail.
       default: 6000
     classifierFailMode:
       type: string
@@ -237,7 +250,10 @@ spec:
       default: 403
     emitViolation:
       type: boolean
-      description: Report a policy violation for block (and flag) decisions, for API alerts / analytics.
+      description: >-
+        Report a Policy Violation for block decisions only (one per refused call), for API
+        alerts and analytics. Flag and log decisions never emit one; they are visible in the
+        x-aup-flag header and the evidence log line.
       default: true
     normalizeVendorRefusals:
       type: boolean

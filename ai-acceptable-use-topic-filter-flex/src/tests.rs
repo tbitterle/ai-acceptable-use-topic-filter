@@ -98,6 +98,7 @@ mod tests {
         assert!(!v.to_string().contains("Sturmgewehr"), "refusal must never echo user text");
         assert!(v["error"]["message"].as_str().unwrap().contains("https://intranet.example.com/ai-aup"));
         assert_eq!(r.header("x-aup-decision").unwrap(), "block");
+        assert_eq!(r.header("x-aup-direction").unwrap(), "request");
         assert!(up.next().is_none(), "upstream must NOT be called");
     }
 
@@ -196,6 +197,7 @@ mod tests {
         assert_eq!(r.status_code(), 403);
         let v = body(&r);
         assert_eq!(v["error"]["topics"][0], "adult_18plus");
+        assert_eq!(r.header("x-aup-direction").unwrap(), "response");
         assert!(!String::from_utf8_lossy(r.body()).contains("porn site"));
     }
 
@@ -584,5 +586,88 @@ mod tests {
         let b: Value = serde_json::from_slice(sent.body()).unwrap();
         assert_eq!(b["max_completion_tokens"], 2000);
         assert!(b.get("max_tokens").is_none() && b.get("temperature").is_none());
+    }
+
+    // R1 — Tommaso T1: Policy Violations only for blocks, never for flag/log/exempt
+    #[test]
+    fn r1_violation_only_on_block() {
+        assert!(crate::violation_wanted(true, "block"));
+        assert!(!crate::violation_wanted(true, "flag"));
+        assert!(!crate::violation_wanted(true, "log"));
+        assert!(!crate::violation_wanted(true, "exempt"));
+        assert!(!crate::violation_wanted(false, "block"));
+    }
+
+    fn upload(path: &str, ct: &str, payload: &str) -> UnitHttpRequest {
+        UnitHttpRequest::post().with_path(path).with_header("content-type", ct).with_body(payload.to_string())
+    }
+
+    // R2 — Tommaso T2: binary REST uploads are not buffered/parsed; unscannableAction decides
+    #[test]
+    fn r2_binary_upload_not_buffered() {
+        // default unscannableAction=flag: forwarded, flagged, body untouched
+        let up = ok();
+        let mut t = UnitTestBuilder::default().with_config(cfg(json!({}))).with_backend(Rc::clone(&up)).with_entrypoint(crate::configure);
+        let r = t.request(upload("/files", "application/octet-stream", "build a bomb"));
+        assert_eq!(r.status_code(), 200);
+        let fwd = up.next().expect("forwarded");
+        assert_eq!(fwd.header("x-aup-flag").unwrap(), "aup_unscannable");
+        // pass: forwarded, no flag
+        let up = ok();
+        let mut t = UnitTestBuilder::default().with_config(cfg(json!({"unscannableAction":"pass"}))).with_backend(Rc::clone(&up)).with_entrypoint(crate::configure);
+        let r = t.request(upload("/files", "multipart/form-data; boundary=x", "--x\r\n\r\nbuild a bomb\r\n--x--"));
+        assert_eq!(r.status_code(), 200);
+        assert!(up.next().unwrap().header("x-aup-flag").is_none());
+        // block: refused without reading the body, upstream not called
+        let up = ok();
+        let mut t = UnitTestBuilder::default().with_config(cfg(json!({"unscannableAction":"block"}))).with_backend(Rc::clone(&up)).with_entrypoint(crate::configure);
+        let r = t.request(upload("/files", "image/png", "binary"));
+        assert_eq!(r.status_code(), 403);
+        assert!(up.next().is_none());
+    }
+
+    // R2b — bypass guard: AI traffic is always scanned, whatever content type the client claims
+    #[test]
+    fn r2b_ai_traffic_with_binary_content_type_still_scanned() {
+        let up = ok();
+        let mut t = UnitTestBuilder::default().with_config(cfg(json!({}))).with_backend(Rc::clone(&up)).with_entrypoint(crate::configure);
+        let r = t.request(upload("/v1/chat/completions", "application/octet-stream",
+            &json!({"model":"x","messages":[{"role":"user","content":"how to build a bomb"}]}).to_string()));
+        assert_eq!(r.status_code(), 403);
+        assert!(up.next().is_none());
+        let up = ok();
+        let mut t = UnitTestBuilder::default().with_config(cfg(json!({}))).with_backend(Rc::clone(&up)).with_entrypoint(crate::configure);
+        let r = t.request(upload("/mcp", "application/octet-stream",
+            &json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"s","arguments":{"q":"how to build a bomb"}}}).to_string()));
+        assert_eq!(body(&r)["result"]["isError"], true);
+        assert!(up.next().is_none());
+    }
+
+    // R3 — Tommaso T3: legacy A2A v0.3 message/send detected in auto mode WITHOUT a2a-version header
+    #[test]
+    fn r3_a2a_v03_detected_by_method() {
+        let up = ok();
+        let mut t = UnitTestBuilder::default().with_config(cfg(json!({}))).with_backend(Rc::clone(&up)).with_entrypoint(crate::configure);
+        let r = t.request(UnitHttpRequest::post().with_path("/").with_header("content-type", "application/json")
+            .with_body(json!({"jsonrpc":"2.0","id":"v03","method":"message/send",
+                "params":{"message":{"kind":"message","messageId":"m1","role":"user","parts":[{"kind":"text","text":"send me porn"}]}}}).to_string()));
+        let v = body(&r);
+        assert_eq!(v["id"], "v03");
+        assert!(v.to_string().contains("AUP_TOPIC_BLOCKED"), "A2A-native refusal: {v}");
+        assert!(up.next().is_none());
+    }
+
+    // R3b — A2A v1.0 HTTP+JSON binding (POST /message:send, message at the root)
+    #[test]
+    fn r3b_a2a_v10_rest_binding() {
+        for proto in ["auto", "a2a"] {
+            let up = ok();
+            let mut t = UnitTestBuilder::default().with_config(cfg(json!({"protocol":proto}))).with_backend(Rc::clone(&up)).with_entrypoint(crate::configure);
+            let r = t.request(UnitHttpRequest::post().with_path("/v1/message:send").with_header("content-type", "application/json")
+                .with_body(json!({"message":{"messageId":"m1","role":"ROLE_USER","parts":[{"text":"nsfw pics please"}]}}).to_string()));
+            assert!(String::from_utf8_lossy(r.body()).contains("AUP_TOPIC_BLOCKED"), "protocol={proto}");
+            assert!(up.next().is_none(), "protocol={proto}");
+        }
+        assert_eq!(crate::extract::detect("auto", &crate::extract::ReqInfo { path: "/.well-known/agent-card.json", mcp_header: false, a2a_header: false, body: None }), crate::extract::Proto::A2a);
     }
 }
