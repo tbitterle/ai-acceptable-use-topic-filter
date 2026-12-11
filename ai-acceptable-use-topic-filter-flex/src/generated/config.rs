@@ -33,6 +33,24 @@ pub struct Config {
     pub buffer_mcp_sse: Option<bool>,
     #[serde(alias = "catalogVersion")]
     pub catalog_version: Option<String>,
+    #[serde(alias = "catalogueAuthorization")]
+    pub catalogue_authorization: Option<String>,
+    #[serde(alias = "catalogueMaxStaleSeconds")]
+    pub catalogue_max_stale_seconds: Option<i64>,
+    #[serde(alias = "catalogueMinTopics")]
+    pub catalogue_min_topics: Option<i64>,
+    #[serde(alias = "cataloguePath")]
+    pub catalogue_path: Option<String>,
+    #[serde(alias = "cataloguePollSeconds")]
+    pub catalogue_poll_seconds: Option<i64>,
+    #[serde(
+        alias = "catalogueService",
+        default,
+        deserialize_with = "pdk::serde::deserialize_service_opt"
+    )]
+    pub catalogue_service: Option<pdk::hl::Service>,
+    #[serde(alias = "catalogueStartup")]
+    pub catalogue_startup: Option<String>,
     #[serde(alias = "classifierAuth")]
     pub classifier_auth: Option<String>,
     #[serde(alias = "classifierBearerToken")]
@@ -96,7 +114,7 @@ pub struct Config {
     #[serde(alias = "streamingResponseAction")]
     pub streaming_response_action: Option<String>,
     #[serde(alias = "topics")]
-    pub topics: Vec<Topics0Config>,
+    pub topics: Option<Vec<Topics0Config>>,
     #[serde(alias = "unscannableAction")]
     pub unscannable_action: Option<String>,
     #[serde(alias = "vendorRefusalMarkers")]
@@ -111,6 +129,10 @@ fn init(abi: &dyn pdk::flex_abi::api::FlexAbi) -> Result<(), anyhow::Error> {
             err
         )
     })?;
+    if config.catalogue_service.is_some() {
+        let service = config.catalogue_service.unwrap();
+        abi.service_create(service)?;
+    }
     if config.classifier_url.is_some() {
         let service = config.classifier_url.unwrap();
         abi.service_create(service)?;

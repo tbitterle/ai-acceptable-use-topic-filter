@@ -1,0 +1,215 @@
+[
+ [
+  "never-weaken action",
+  "KILLED",
+  [
+   "central::tests::l05_merge_warning_lines_are_emitted_on_load",
+   "central::tests::m04_local_action_weaker_keeps_remote_and_warns",
+   "central_tests::tests::lc05_local_merge_adds_and_cannot_weaken"
+  ]
+ ],
+ [
+  "local exceptTerms ignored",
+  "KILLED",
+  [
+   "central::tests::m06_local_except_terms_on_remote_topic_are_ignored_with_warning",
+   "central::tests::m07_remote_except_terms_are_kept",
+   "central_tests::tests::lc05_local_merge_adds_and_cannot_weaken"
+  ]
+ ],
+ [
+  "terms union",
+  "KILLED",
+  [
+   "central::tests::m02_same_id_terms_are_unioned_without_duplicates",
+   "central::tests::l05_merge_warning_lines_are_emitted_on_load",
+   "central_tests::tests::lc05_local_merge_adds_and_cannot_weaken"
+  ]
+ ],
+ [
+  "remote label wins",
+  "KILLED",
+  [
+   "central::tests::m05_label_and_description_come_from_remote"
+  ]
+ ],
+ [
+  "scope widen only",
+  "KILLED",
+  [
+   "central::tests::m09_scope_can_only_widen"
+  ]
+ ],
+ [
+  "never-empty guard",
+  "KILLED",
+  [
+   "central::tests::s11_rejected_document_does_not_replace_last_good",
+   "central::tests::s02_never_empty_guard",
+   "central_tests::tests::lc04_bad_catalogues_keep_last_good"
+  ]
+ ],
+ [
+  "anti-rollback",
+  "KILLED",
+  [
+   "central::tests::s06_anti_rollback_per_replica",
+   "central_tests::tests::lc04_bad_catalogues_keep_last_good"
+  ]
+ ],
+ [
+  "size cap bytes",
+  "KILLED",
+  [
+   "central::tests::s05_size_and_complexity_caps"
+  ]
+ ],
+ [
+  "topic cap",
+  "KILLED",
+  [
+   "central::tests::s05_size_and_complexity_caps"
+  ]
+ ],
+ [
+  "term total cap",
+  "KILLED",
+  [
+   "central::tests::s05_size_and_complexity_caps"
+  ]
+ ],
+ [
+  "term length cap",
+  "KILLED",
+  [
+   "central::tests::s05_size_and_complexity_caps"
+  ]
+ ],
+ [
+  "unchanged hash",
+  "KILLED",
+  [
+   "central::tests::s07_unchanged_document_is_silent",
+   "central::tests::s12_transport_error_keeps_last_good_and_the_same_document_is_unchanged_after"
+  ]
+ ],
+ [
+  "rejected keeps last good (hash overwritten)",
+  "KILLED",
+  [
+   "central::tests::s12_transport_error_keeps_last_good_and_the_same_document_is_unchanged_after"
+  ]
+ ],
+ [
+  "reject log dedupe",
+  "KILLED",
+  [
+   "central::tests::s09_rejection_log_is_deduplicated_but_repeats"
+  ]
+ ],
+ [
+  "stale line",
+  "KILLED",
+  [
+   "central::tests::l04_stale_before_first_load_counts_from_start",
+   "central::tests::l03_catalogue_stale_after_max_stale_and_repeats_slowly",
+   "central_tests::tests::lc09_stale_logged_last_good_stays"
+  ]
+ ],
+ [
+  "catalogue_loaded log",
+  "KILLED",
+  [
+   "central::tests::s07_unchanged_document_is_silent",
+   "central::tests::l01_catalogue_loaded_line_lists_added_and_removed",
+   "central_tests::tests::lc01_load_v1_then_v2_without_touching_topics",
+   "central_tests::tests::lc04_bad_catalogues_keep_last_good"
+  ]
+ ],
+ [
+  "evidence label",
+  "KILLED",
+  [
+   "central::tests::l06_evidence_label",
+   "central_tests::tests::lc08_evidence_carries_catalog_label"
+  ]
+ ],
+ [
+  "https check",
+  "KILLED",
+  [
+   "central::tests::c01_https_required_except_loopback",
+   "central_tests::tests::lc07_non_https_service_is_not_polled_and_is_loud"
+  ]
+ ],
+ [
+  "path join",
+  "KILLED",
+  [
+   "central::tests::c02_join_path",
+   "central_tests::tests::lc06_authorization_and_path"
+  ]
+ ],
+ [
+  "startup closed",
+  "KILLED",
+  [
+   "central_tests::tests::lc03_startup_closed_refuses_until_loaded"
+  ]
+ ],
+ [
+  "pending flag",
+  "KILLED",
+  [
+   "central_tests::tests::lc02_startup_local_enforces_local_topics_and_flags_pending"
+  ]
+ ],
+ [
+  "config-error header (response)",
+  "KILLED",
+  [
+   "central_tests::tests::lc07_non_https_service_is_not_polled_and_is_loud",
+   "central_tests::tests::lc12_invalid_values_are_loud"
+  ]
+ ],
+ [
+  "config_invalid log",
+  "KILLED",
+  [
+   "central_tests::tests::lc07_non_https_service_is_not_polled_and_is_loud",
+   "central_tests::tests::lc12_invalid_values_are_loud"
+  ]
+ ],
+ [
+  "empty classifierProtocols default",
+  "KILLED",
+  [
+   "central_tests::tests::lc11_empty_classifier_protocols_default"
+  ]
+ ],
+ [
+  "auth header sent",
+  "KILLED",
+  [
+   "central_tests::tests::lc06_authorization_and_path"
+  ]
+ ],
+ [
+  "swap on load",
+  "KILLED",
+  [
+   "central_tests::tests::lc01_load_v1_then_v2_without_touching_topics",
+   "central_tests::tests::lc04_bad_catalogues_keep_last_good",
+   "central_tests::tests::lc09_stale_logged_last_good_stays",
+   "central_tests::tests::lc05_local_merge_adds_and_cannot_weaken"
+  ]
+ ],
+ [
+  "merge warning lines",
+  "KILLED",
+  [
+   "central::tests::l05_merge_warning_lines_are_emitted_on_load",
+   "central_tests::tests::lc05_local_merge_adds_and_cannot_weaken"
+  ]
+ ]
+]

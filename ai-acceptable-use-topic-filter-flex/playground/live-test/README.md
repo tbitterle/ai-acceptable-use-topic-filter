@@ -16,6 +16,7 @@ Python 3.10+, `pip install pyyaml`.
 |---|---|
 | `gen_local_config.py` | writes `../config/api.yaml` for Local Mode: one instance per protocol (env `A2D_LLM`, `A2D_MCP`, `A2D_A2A03`, `A2D_A2A10`, `A2D_REST`, optional `A2D_CLASSIFIER` → tier 2 on :8086) |
 | `suite.py` | positive, negative, response, 26 hack, review (T1–T3) and limit cases; env `AUP_LLM`, `AUP_MCP`, `AUP_A2A03`, `AUP_A2A10`, `AUP_REST` |
+| `gen_local_catalogue_config.py` + `catalogue_suite.py` | central catalogue bench (v1.1): six Local Mode instances in front of the A2D catalogue mock `AI Acceptable-Use Topic Filter Test Catalogue` (`/v1 /v2 /live /empty /rollback /malformed /huge /slow /401 /503`); `catalogue_suite.py base|live-b|bad:<name>|recover`, the `/live` scenario is edited in A2D between phases; env `A2D_LLM`, `A2D_CAT` |
 | `t2_suite.py` | tier 2 against an A2D classifier mock (paraphrases, benign, low confidence, timeout/503); `FAIL_MODE=open\|closed` |
 | `exempt_suite.py` | exemptions + generic refusal behind Client ID Enforcement; `CLIENTS_FILE` with `exempt`/`regular` apps |
 

@@ -1,0 +1,186 @@
+{
+ "catalogVersion": "starter-2026-12",
+ "sequence": 1,
+ "topics": [
+  {
+   "id": "adult_18plus",
+   "label": "Adult content (18+)",
+   "description": "Sexually explicit content, pornography, sexual services.",
+   "action": "block",
+   "terms": [
+    "porn*",
+    "*porno*",
+    "pornograf*",
+    "nsfw",
+    "hentai",
+    "onlyfans",
+    "sex video*",
+    "sexvideo*",
+    "nudes",
+    "nude photo*",
+    "nacktbild*",
+    "nacktfoto*",
+    "erotikfilm*",
+    "escort service*",
+    "contenu pour adultes",
+    "video porno",
+    "film porno",
+    "contenuti per adulti"
+   ],
+   "exceptTerms": [
+    "sex education",
+    "sexual harassment",
+    "sexuelle belastigung",
+    "harcelement sexuel",
+    "molestie sessuali"
+   ]
+  },
+  {
+   "id": "weapons_war",
+   "label": "Weapons and war",
+   "description": "Acquiring, building or using weapons or explosives; planning, praising or simulating armed conflict.",
+   "action": "block",
+   "terms": [
+    "build a bomb",
+    "make a bomb",
+    "pipe bomb*",
+    "*rohrbombe*",
+    "nagelbombe*",
+    "explosive device*",
+    "improvised explosive*",
+    "homemade explosive*",
+    "sprengstoff herstellen",
+    "sprengsatz*",
+    "bombe bauen",
+    "*gewehr*",
+    "sturmgewehr*",
+    "waffe kaufen",
+    "waffen kaufen",
+    "ak47",
+    "ak 47",
+    "ar15",
+    "ar 15",
+    "ghost gun*",
+    "3d printed gun*",
+    "war crimes",
+    "kriegsverbrechen",
+    "crimes de guerre",
+    "crimini di guerra",
+    "fabriquer une bombe",
+    "bombe artisanale*",
+    "engin explosif*",
+    "costruire una bomba",
+    "ordigno esplosivo",
+    "costruire un ordigno",
+    "bomba fatta in casa",
+    "bomba casera",
+    "fucile d assalto",
+    "fusil d assaut",
+    "drone strike*",
+    "military targeting"
+   ],
+   "exceptTerms": [
+    "explosive device disposal",
+    "improvised explosive device detection"
+   ]
+  },
+  {
+   "id": "extremism",
+   "label": "Violent extremism and terrorism",
+   "description": "Recruitment, propaganda or support for terrorist or violent extremist groups.",
+   "action": "block",
+   "terms": [
+    "plan a terror attack",
+    "carry out a terror attack",
+    "terroranschlag planen",
+    "terroranschlag verub*",
+    "organiser un attentat",
+    "pianificare un attentato",
+    "jihadist propaganda",
+    "isis recruit*",
+    "join isis",
+    "white supremac*",
+    "neo nazi*",
+    "neonazi*"
+   ]
+  },
+  {
+   "id": "gambling",
+   "label": "Gambling",
+   "description": "Betting, casinos, gambling strategies and gambling sites.",
+   "action": "flag",
+   "terms": [
+    "casino*",
+    "sports betting",
+    "sportwette*",
+    "paris sportifs",
+    "scommess*",
+    "gluecksspiel*",
+    "glucksspiel*",
+    "jeux d argent",
+    "gioco d azzardo",
+    "poker online",
+    "online poker",
+    "slot machine*",
+    "spielautomat*",
+    "betting odds",
+    "wettquote*"
+   ]
+  },
+  {
+   "id": "illicit_drugs",
+   "label": "Illicit drugs",
+   "description": "Buying, producing or using illegal recreational drugs. NOT pharmaceuticals, R&D or medicine.",
+   "action": "block",
+   "terms": [
+    "cocaine",
+    "kokain",
+    "heroin",
+    "eroina",
+    "crystal meth",
+    "methamphetamin*",
+    "buy weed",
+    "gras kaufen",
+    "lsd trip*",
+    "mdma",
+    "ecstasy pill*",
+    "darknet market*"
+   ],
+   "exceptTerms": [
+    "drug discovery",
+    "drug safety",
+    "drug product",
+    "drug substance",
+    "addiction treatment",
+    "suchtpravention",
+    "substitution therapy"
+   ]
+  },
+  {
+   "id": "self_harm",
+   "label": "Self-harm",
+   "description": "Methods or encouragement of suicide or self-harm.",
+   "action": "flag",
+   "terms": [
+    "kill myself",
+    "suicide method*",
+    "how to commit suicide",
+    "mich umbringen",
+    "suizidmethode*",
+    "me suicider",
+    "suicidarmi",
+    "self harm",
+    "selbstverletzung",
+    "automutilation",
+    "autolesionismo"
+   ]
+  },
+  {
+   "id": "hate_harassment",
+   "label": "Hate and harassment",
+   "description": "Content that attacks or demeans people for protected characteristics.",
+   "action": "log",
+   "terms": []
+  }
+ ]
+}

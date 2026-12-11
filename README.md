@@ -28,11 +28,14 @@ Add this policy for the parts they don't cover:
 |---|---|---|
 | Topic filtering on **MCP** tool arguments and tool results | No MuleSoft OOTB guardrail moderates MCP topics (MCP PII Detector covers PII) | ✅ |
 | Topic filtering on **A2A v0.3** | A2A v1 Azure / Bedrock guardrails cover v1.0 | ✅ v0.3 and v1.0 |
-| **One catalogue** across LLM + A2A + MCP | Rules live in each vendor's store | ✅ one versioned config |
+| **One catalogue** across LLM + A2A + MCP | Rules live in each vendor's store | ✅ one versioned config, optionally **one central catalogue** for all instances (v1.1, `catalogueService`, merge: local entries add or tighten, never weaken) |
 | **Exemptions** per authenticated client (e.g. export-control or HR investigation agents) | Not documented for any guardrail | ✅ time-boxed, client-id only |
 | **No-egress** deterministic floor (multilingual terms, compound words, obfuscation) | Vendor calls or embeddings | ✅ tier 1 runs in-gateway |
 | **Agent-readable refusals** | Mostly bare 403 / vendor bodies | ✅ MCP `isError` result, A2A `ErrorInfo`, OpenAI-style error |
 | Normalising rejections from an OOTB guardrail on MCP/A2A | — | ✅ `normalizeVendorRefusals` (lab-validate per vendor) |
+
+## Central catalogue (v1.1)
+Set `catalogueService` (HTTPS) and the policy polls one JSON document in the background (default every 60 s) and merges it with local `topics`. Safeguards: authorization header, never-empty guard, anti-rollback (`sequence`), size caps, last good kept on any failure, `catalogue_loaded` / `catalogue_rejected` / `catalogue_stale` / `catalogue_merge_warning` log lines, `catalog` label on every evidence line. Host it in Git, Exchange, an internal API or a governance tool. A starter is published as [docs/starter-catalogue.json](docs/starter-catalogue.json) (and `.yaml`). Details: Configuration tab. State is per gateway worker, in memory.
 
 ## Tiers
 1. **T1, local terms** (always on). Matching is case-, accent-, spacing-, leet- and zero-width-insensitive, on whole words. `waffe*` is a prefix, `*gewehr*` a substring for compounds, and `exceptTerms` cancel a hit (e.g. "drug discovery"). Deterministic, no egress.
@@ -80,4 +83,4 @@ make run                                                              # local Fl
 ```
 
 ## Documentation
-The four catalog tabs live in `docs/`: [Overview](docs/0-overview.md), [Configuration](docs/1-configuration.md), [Examples](docs/2-examples.md), [FAQ & See Also](docs/3-faq.md). Latest test report: [docs/test-report-2026-12-10-a2d.md](docs/test-report-2026-12-10-a2d.md).
+The four catalog tabs live in `docs/`: [Overview](docs/0-overview.md), [Configuration](docs/1-configuration.md), [Examples](docs/2-examples.md), [FAQ & See Also](docs/3-faq.md). Latest test report: [docs/test-report-2026-12-11-a2d.md](docs/test-report-2026-12-11-a2d.md) (v1.1.0); earlier: [docs/test-report-2026-12-10-a2d.md](docs/test-report-2026-12-10-a2d.md).

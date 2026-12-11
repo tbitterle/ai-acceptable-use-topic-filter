@@ -65,6 +65,26 @@ scanResponses: true
 streamingResponseAction: block   # refuses stream:true / message/stream / SendStreamingMessage requests
 ```
 
+## 7. Central catalogue + local additions
+One catalogue for every instance, plus one local topic and one extra term. The central `weapons_war` action cannot be weakened locally.
+```yaml
+catalogueService: https://catalogue.example.com/governance   # HTTPS; served e.g. from Git behind auth, Exchange or an internal API
+cataloguePath: /aup-catalogue.json
+catalogueAuthorization: "Bearer <read-only token>"
+cataloguePollSeconds: 60
+catalogueStartup: closed          # refuse scanned traffic until the catalogue has loaded (default: local)
+topics:                           # local additions only
+  - id: internal_codename         # local-only topic
+    label: Internal codename
+    action: flag
+    terms: ["codename zebra"]
+  - id: weapons_war               # same id as the central topic: terms are added, action stays block
+    label: ignored                # the central label wins
+    action: log                   # weaker than central: ignored, catalogue_merge_warning
+    terms: ["trebuchet"]
+```
+Hosting: a raw file in a private Git repository, an Exchange asset, an internal API or a governance tool all work, as long as the URL serves the JSON document over HTTPS. `docs/starter-catalogue.json` is a ready-to-host starting point. Use the same `catalogueService` in an Automated Policy to cover all instances.
+
 ## What callers receive when a request is blocked
 **MCP `tools/call`** returns an HTTP 200 tool result with `isError: true`, and the same JSON-RPC id is kept:
 ```json
@@ -77,5 +97,5 @@ streamingResponseAction: block   # refuses stream:true / message/stream / SendSt
 
 ## Evidence line (one per decision; never contains prompt text)
 ```json
-{"event":"aup","dir":"request","proto":"mcp","method":"tools/call","decision":"block","topics":["weapons_war"],"tiers":["T1"],"exempted":[],"clientId":"h:7f3a…","catalogVersion":"2027-01-pilot","scannedChars":412,"truncated":false}
+{"event":"aup","dir":"request","proto":"mcp","method":"tools/call","decision":"block","topics":["weapons_war"],"tiers":["T1"],"exempted":[],"clientId":"h:7f3a…","catalogVersion":"2027-01-pilot","catalog":"remote:corp-2027-01-15#42+local:2027-01-pilot","scannedChars":412,"truncated":false}
 ```

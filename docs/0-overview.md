@@ -39,6 +39,10 @@ The **FAQ & See Also** tab has the full comparison.
 
 Only traffic that passes through Omni Gateway or Model Proxy is covered. Two kinds of answer are forwarded unscanned in v1.0: streamed LLM and A2A answers (SSE), and binary or multipart uploads on plain REST APIs. You choose what happens to them with `streamingResponseAction` and `unscannableAction`. Requests are always scanned.
 
+## Central catalogue (v1.1)
+
+Optionally, one catalogue can be served from a single place (`catalogueService`, polled in the background) and merged with local additions that can only add or tighten, never weaken it. Safeguards: HTTPS, authorization header, never-empty guard, anti-rollback, size caps, last good kept, loud log lines. See the Configuration tab.
+
 ## Empty configuration
 
-`topics` is required. With the starter catalogue (`docs/starter-catalogue.yaml`) and every other field left at its default, you get tier 1 only, request and response scanning, topic-level refusals, and a Policy Violation on blocks. No classifier is called.
+`topics` is required unless a central catalogue is configured. With the starter catalogue (`docs/starter-catalogue.yaml`) and every other field left at its default, you get tier 1 only, request and response scanning, topic-level refusals, and a Policy Violation on blocks. No classifier is called.

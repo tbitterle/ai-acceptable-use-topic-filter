@@ -20,7 +20,11 @@ spec:
       default: "1"
     topics:
       type: array
-      description: The corporate topic catalogue. One entry per banned or watched topic.
+      description: >-
+        The corporate topic catalogue. One entry per banned or watched topic. Required
+        unless catalogueService is set. With a central catalogue these are LOCAL
+        additions merged on top of it: a local entry can add topics and terms or make an
+        action stricter, never weaken a central topic (see FAQ, merge rules).
       items:
         type: object
         properties:
@@ -60,6 +64,7 @@ spec:
               type: string
             default: []
         required: [id, label]
+      default: []
     exemptions:
       type: array
       description: >-
@@ -281,5 +286,57 @@ spec:
       type: boolean
       description: Add the matched catalogue term (never user text) to the evidence line.
       default: false
-  required:
-    - topics
+    catalogueService:
+      type: string
+      format: service
+      description: >-
+        Optional central catalogue (HTTPS). Base URL of a service that serves the topic
+        catalogue as JSON ({catalogVersion, sequence, topics}); for example a raw file in
+        Git behind authentication, an Exchange asset, an internal API or a governance
+        tool. Polled in the background, never on the request path. Without it the policy
+        uses the local topics only.
+    cataloguePath:
+      type: string
+      description: Path of the catalogue document, appended to the catalogueService path. Must start with a slash.
+      pattern: "^/.*$"
+      default: /aup-catalogue.json
+    catalogueAuthorization:
+      type: string
+      description: >-
+        Authorization header value sent as is with every catalogue request (for example
+        Bearer ...). Sensitive; masked in API Manager. Only the owner of the catalogue
+        should be able to serve it.
+      default: ""
+      "@context":
+        "@characteristics":
+          - security:sensitive
+    cataloguePollSeconds:
+      type: integer
+      description: How often the central catalogue is polled, in seconds (background task, never on the request path).
+      default: 60
+      minimum: 5
+      maximum: 86400
+    catalogueMaxStaleSeconds:
+      type: integer
+      description: >-
+        After this many seconds without a successful refresh the policy logs
+        catalogue_stale. The last good catalogue stays enforced.
+      default: 600
+      minimum: 10
+      maximum: 604800
+    catalogueMinTopics:
+      type: integer
+      description: >-
+        Never-empty guard. A central catalogue with fewer topics than this is rejected
+        and the last good catalogue is kept.
+      default: 1
+      minimum: 1
+      maximum: 200
+    catalogueStartup:
+      type: string
+      description: >-
+        Before the first successful load. 'local' = enforce the local topics only and mark
+        requests with x-aup-flag aup_catalogue_pending. 'closed' = refuse scanned
+        traffic until the central catalogue has loaded.
+      enum: [local, closed]
+      default: local

@@ -82,6 +82,27 @@ Rephrased requests and encodings need tier 2 or a GA guardrail. In the test runs
 - Content split across separate requests.
 - **Test gaps:** all live tests used mock upstreams (A2D) and one real Model Proxy route as the classifier. No production LLM, MCP server or A2A agent was used, and Anthropic and Gemini request shapes were covered by unit tests only.
 
+**How does the central catalogue merge with local topics?**
+A local entry can only add or tighten. Same `id`: terms are unioned, the stricter action wins (`block` > `flag` > `log`), the wider scope wins, label and description come from the central catalogue. Local `exceptTerms` on a central topic are ignored (they would weaken a central block) and logged as `catalogue_merge_warning`; central `exceptTerms` are kept. Topics that exist only centrally or only locally are used as they are.
+
+**What protects against a bad or hostile catalogue?**
+HTTPS plus your `catalogueAuthorization`, a never-empty guard (`catalogueMinTopics`), anti-rollback on `sequence`, caps (1 MB, 200 topics, 5,000 terms, 200 characters per term), strict validation (unknown `action` or `scope` values reject the whole document), a 5 s timeout and a hash check so an unchanged document costs nothing. Every rejection keeps the last good catalogue and logs `catalogue_rejected` with the reason. If the service is down for longer than `catalogueMaxStaleSeconds`, `catalogue_stale` is logged and the last good catalogue is still enforced.
+
+**What happens before the first load, and after a restart?**
+`catalogueStartup: local` (default) enforces the local `topics` and marks requests with `x-aup-flag: aup_catalogue_pending`; `closed` refuses requests that would be scanned until the catalogue has loaded (requests without body or query are not scanned and pass). There is no persisted copy: a restart starts empty again, and a policy reload resets the state.
+
+**Several replicas?**
+No shared state. Each gateway worker polls on its own and keeps its own in-memory catalogue, so workers and replicas can differ for at most one poll interval after a change (in our managed test one worker answered with `aup_catalogue_pending` a few seconds longer than the others). The anti-rollback counter is per worker and is lost on restart. Many instances polling every 5 s can hit rate limits of a shared catalogue host (we saw HTTP 429 from the test mock); the default 60 s is a sensible production value.
+
+**Where can I host the catalogue?**
+Anywhere that serves the JSON over HTTPS with a header-based credential: a raw file in Git (GitHub, GitLab, Bitbucket, behind a read-only token), an Exchange asset or file URL, an internal API, or a governance tool. One catalogue then serves LLM, MCP, A2A and REST instances across all gateways; apply the same `catalogueService` with an Automated Policy. Git and Exchange hosting were **not** tested against the real services: all catalogue tests used an A2D REST mock.
+
+**Is the policy fail-open or fail-closed when a configuration value is wrong?**
+It keeps running with the documented fallback and says so loudly: `config_invalid` at start-up and `x-p4a-config-error` on responses. Values the gateway schema itself rejects (a wrong enum, a number out of range) stop the configuration from being applied by the gateway, and in our Local Mode test that API then ran **without** the policy; fix such errors at the form.
+
+**Log Search and audit.**
+Log Search is a convenient view. On config reloads, forwarding on managed Omni Gateway stopped twice in our tests and resumed after Apply changes. For audit, use Telemetry Exporter or a SIEM; Policy Violations in Monitoring stayed reliable. We could not check Log Search for the catalogue lines by API; the lines were verified in Local Mode gateway logs, and Policy Violations were seen in Monitoring.
+
 ## See Also
 
 **Specifications**

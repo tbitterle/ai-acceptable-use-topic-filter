@@ -7,8 +7,60 @@ All parameters with defaults, generated from `gcl.yaml`. Fields marked 🔒 are 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `catalogVersion` | string | `1` | Version label of the topic catalogue (written to every evidence line). |
-| `topics` (required) | array |  | The corporate topic catalogue. One entry per banned or watched topic. |
+| `topics` (required unless `catalogueService` is set) | array | `[]` | The corporate topic catalogue. One entry per banned or watched topic. With a central catalogue these are **local additions** merged on top of it. |
 | `exemptions` | array | `[]` | Time-boxed exemptions per authenticated client id (from the PDK Authentication object, i.e. place this policy AFTER Client ID Enforcement / JWT). Never read from raw headers. |
+
+## Central catalogue (v1.1)
+
+Optional. Without `catalogueService` the policy behaves exactly as in v1.0 (local `topics` only). With it, one catalogue served from a single place governs every instance, and each instance can still add its own topics and terms.
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `catalogueService` | service URL | | Base URL of the central catalogue. **HTTPS required** (plain `http` only for `localhost` / `127.0.0.1`). The path of this URL is kept and `cataloguePath` is appended. |
+| `cataloguePath` | string (`^/`) | `/aup-catalogue.json` | Path of the catalogue document. |
+| `catalogueAuthorization` 🔒 | string | | Header value sent as `Authorization`, as is (for example `Bearer ...`). |
+| `cataloguePollSeconds` | integer 5-86400 | `60` | Background poll interval. Never on the request path. |
+| `catalogueMaxStaleSeconds` | integer 10-604800 | `600` | Without a successful refresh for this long, `catalogue_stale` is logged. The last good catalogue stays enforced. |
+| `catalogueMinTopics` | integer 1-200 | `1` | Never-empty guard: a catalogue with fewer topics is rejected. |
+| `catalogueStartup` | `local` / `closed` | `local` | Before the first successful load. `local` enforces the local `topics` only and marks requests with `x-aup-flag: aup_catalogue_pending`. `closed` refuses requests that would be scanned until the catalogue has loaded. |
+
+**Remote document** (same topic schema as `topics`; a ready-to-host starter is `docs/starter-catalogue.json`):
+
+```json
+{"catalogVersion": "corp-2027-01-15", "sequence": 42,
+ "topics": [{"id": "weapons_war", "label": "Weapons and war", "description": "...",
+             "action": "block", "terms": ["..."], "exceptTerms": ["..."]}]}
+```
+
+`catalogVersion` (text, at most 64 characters) and `sequence` (integer, raise it with every release) are required.
+
+**Merge rules: a local entry can only add or tighten, never weaken a central topic.**
+
+| Case | Result |
+|---|---|
+| Topic only in the central catalogue, or only local | Included as is |
+| Same `id` in both | `terms` = union; `action` = the stricter one (`block` > `flag` > `log`); `scope` = the wider one; `label` and `description` = central |
+| Local `exceptTerms` on a central topic | **Ignored**, with a `catalogue_merge_warning` (exceptions weaken a central block and belong in the central catalogue) |
+| Central `exceptTerms` | Kept |
+| Local `action` weaker than central | Central action kept, `catalogue_merge_warning` |
+
+**Safeguards**
+
+| Safeguard | Behaviour |
+|---|---|
+| HTTPS + `catalogueAuthorization` | Only the owner of the catalogue can serve it |
+| Never-empty | Fewer than `catalogueMinTopics` topics: rejected, last good kept |
+| Anti-rollback | `sequence` must be at least the last loaded one (per worker, in memory); a lower one is rejected |
+| Size and complexity caps | At most 1 MB, 200 topics, 5,000 terms (terms plus `exceptTerms`), 200 characters per term; otherwise rejected |
+| Malformed, non-2xx, timeout (5 s) | Rejected, last good kept |
+| Unchanged document | Hash compare: no recompile, no log line |
+| Evidence | Every evidence line carries `"catalog": "remote:<catalogVersion>#<sequence>+local:<catalogVersion>"` |
+
+**Log lines** (JSON after the `[aup-topic-filter]` prefix): `catalogue_loaded` (version, sequence, topic and term counts, added and removed topic ids), `catalogue_rejected` (reason such as `http_503`, `malformed`, `too_few_topics`, `rollback`, `too_large`, `term_too_long`, plus `lastGood`; repeated rejections are logged once and then at most once a minute), `catalogue_stale`, `catalogue_merge_warning` (`except_terms_ignored`, `action_weaker_ignored`, `scope_narrower_ignored`).
+
+## Loud configuration errors
+
+Values the form cannot enforce (for example an `until` date that is not RFC 3339, a plain `http` catalogue URL) never fail silently. At start-up the policy logs one `config_invalid` line per problem (field and reason, never the value), and every response carries `x-p4a-config-error: <field>[,<field>]`. The policy keeps running with the documented fallback: an invalid exemption is **not** granted, a non-HTTPS catalogue is **not** loaded, a value outside its range is clamped. `classifierProtocols: []` is treated as the default (all protocols). A configuration without `topics` and without `catalogueService` is refused at start-up.
 
 ## Scanning
 
@@ -125,4 +177,5 @@ The tier 2 classifier is the only external service the policy calls, and only if
 ## Runtime floor and state (T8)
 
 - **Minimum gateway:** Omni / Flex Gateway **1.12.1** (PDK 1.10, `MIN_FLEX_VERSION` in the implementation Makefile). Tested on Managed Omni Gateway 1.14.4 and Flex Gateway 1.14.4 in Local Mode.
-- **State:** none shared. The catalogue and exemptions are compiled from the configuration on each replica. Each decision depends only on the current call. No DataStorage, no shared cache, so any number of replicas behaves the same.
+- **State:** without a central catalogue none: the catalogue and exemptions are compiled from the configuration on each replica, and each decision depends only on the current call. With a central catalogue, each gateway **worker** keeps its own in-memory copy (last loaded `sequence`, hash, compiled topics). There is no DataStorage and no shared cache, so replicas and workers can differ for at most one poll interval after a change, and a worker that has never loaded stays on the `catalogueStartup` behaviour. Restarting a replica resets the anti-rollback counter.
+- **External call (catalogue):** a plain `GET` of `cataloguePath` with `Accept: application/json` and, if set, the `Authorization` header. Nothing else is sent: no prompt text, no client ids, no topic names. The credential is the sensitive field `catalogueAuthorization`; the policy does not fetch, cache or refresh tokens, so rotate it by updating the policy configuration. Timeout 5 s. Least privilege: a read-only credential on that one file (for example a fine-grained read-only token on one repository path, or an Exchange / API credential scoped to the catalogue asset).
