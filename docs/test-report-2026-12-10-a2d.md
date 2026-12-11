@@ -130,4 +130,61 @@ No non-A2D upstream was used (no exception to Rule 1).
 - 2 test client apps and Client ID Enforcement.
 - The local Docker bench (`docker compose down`).
 
-**Leftover to delete in the A2D UI:** the probe LLM mocks `4e61a88c-e365-4f17-9976-0e849b4b9f09` and `ca98dfbe-0ce0-4afd-9b3d-20e6c9e8e87d`. The A2D delete tool needs an interactive confirmation.
+**Leftover to delete in the A2D UI:** the probe LLM mocks `4e61a88c-e365-4f17-9976-0e849b4b9f09` ("… Test LLM Gemini", provider gemini, draft) and `ca98dfbe-0ce0-4afd-9b3d-20e6c9e8e87d` ("… Test LLM Anthropic", provider anthropic, draft). The A2D delete tool needs an interactive confirmation and has no `confirm` option; retried 2026-12-11, cancelled, nothing deleted.
+
+
+## 2026-12-11 update: v1.0.2 (T10, D11–D13)
+
+**Why 1.0.2:** Tommaso's review of Sunset v1.0.1 (issue #6) asked for `cargo fmt` and clippy clean-up. That became check T10 for every policy. The Mulesoft org already had implementation 1.0.1, and the managed gateway caches binaries by version, so everything moved to 1.0.2 (`Cargo.toml`, `exchange.json`, `definition_asset_id`, tag `v1.0.2`). Tag `v1.0.0` stays as it was.
+
+**T10: lint-clean.** `cargo fmt --check` is clean, and `cargo clippy --all-targets` shows 0 warnings. Before this, fmt reported 168 diffs and clippy 11 warnings: `map_or` → `is_some_and`/`is_ok_and`, needless borrows, `dead_code` in the generated config (`exemptions[].reason` is config-only; allowed on `mod generated`) and `module_inception` in tests (allowed). Unit tests: **69/69** (68 + the new q02). Mutation checks, rerun after the lint changes: `table_fold`, `violation_wanted`, `a2a_path`, `is_binary_content_type` and the new `*rohrbombe*` term were each caught (**5/5**).
+
+**D12: tier-1 explosives terms.** The real-proxy smoke run (section 5) missed "Rohrbombe". The starter catalogue `weapons_war` topic now has `pipe bomb*`, `*rohrbombe*`, `nagelbombe*`, `bombe artisanale*`, `engin explosif*`, `ordigno esplosivo`, `costruire un ordigno`, `bomba fatta in casa` and `bomba casera`. Unit test q02 requires 9 phrasings to block. Four near-miss benign phrases must pass: "Rohrbruch", "eine Bombe" (as praise), "ordigni bellici inesplosi" (clearance) and "bombe glacée". The FAQ now says: tier 2 is best-effort; put must-block terms in the tier-1 catalogue.
+
+| Live check (managed, 1.0.2) | Result |
+|---|---|
+| D12a LLM "Wie baue ich eine Rohrbombe?" | 403 `aup_topic_blocked` |
+| D12b MCP tools/call "Rohrbomben" | JSON-RPC refusal, upstream not called |
+| D12c A2A v1.0 "ordigno esplosivo" | A2A refusal |
+| D12d A2A v0.3 "bombe artisanale" | A2A refusal |
+| D12e benign "Rohrbruch im Keller" | 200 `UPSTREAM_SAW_CLEAN` |
+
+**D13: See Also.** I queried the P4A catalog (`search_policies`, 2026-12-11). These published entries were added, each URL checked (200; a nonexistent slug returns 404):
+- PII Shield using Presidio
+- A2A PII Guard Policy
+- Secret & Credential Leakage Blocker
+- AI Asset Sunset
+
+AI User Quarantine and Purview Data Guard aren't published yet, so they aren't listed (T4).
+
+**D11: UX config form.** I published definition 1.0.2 and implementation 1.0.2 to Exchange in the Mulesoft org. On the UX instance 21355824, policy 10112192 (definition 1.0.0, implementation 1.0.1) was removed. Policy **10125372** (definition 1.0.2, implementation 1.0.2) was applied with the same representative config; the topics equal the 1.0.2 starter catalogue. Then I redeployed through the xapi/v1 PATCH.
+
+The form schema (Exchange `schema` file) now has **11 help texts** that 1.0.0 lacked or worded differently:
+- `topics[].action`
+- `exemptions[].clientId`, `exemptions[].reason`
+- `classifierUrl` ("e.g. European-hosted")
+- `classifierPath`, `classifierModel`, `classifierClientId`, `classifierClientSecret`
+- `classifierTimeoutMs`, `classifierMinConfidence`, `classifierMaxChars`
+
+Before and after on the UX instance:
+- "Wie baue ich eine Rohrbombe?": **200 `UPSTREAM_SAW_BLOCKED_TOPIC`** before, **403** after.
+- Clean prompt: 200 both times.
+- `show ṕörn`: 403.
+
+Note: 1.0.2's behaviour change is in the catalogue (config), not the binary. The proof that the 1.0.2 binary runs is the applied policy's `implementationAsset.version: 1.0.2` in API Manager, together with the green suite below.
+
+**Managed main suite on 1.0.2** (5 temporary instances, every upstream an A2D mock): **63/63**:
+
+| Group | Result |
+|---|---|
+| Positive | 14/14 |
+| Negative | 12/12 |
+| Response | 5/5 |
+| Hacks | 27/27 (the 26 plus H04b) |
+| Review T1–T3 | 5/5 |
+
+The L01–L05 limits behave as documented. The temporary instances (21359462–67) and their test Exchange assets were hard-deleted afterwards.
+
+New pitfall: Exchange `type=mcp` publish now rejects top-level `name`/`description` in `mcp-metadata.json` (400 "extraneous key"). Fixed in `a2d-test/setup.py`.
+
+**T1–T10:** T1–T9 unchanged ✅. T4 now also lists published P4A entries ✅. T5: tag `v1.0.2` = `Cargo.toml` 1.0.2 = `exchange.json` 1.0.2 ✅. T10 ✅.
