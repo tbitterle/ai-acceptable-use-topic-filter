@@ -37,7 +37,9 @@ pub fn jsonrpc_method(body: Option<&Value>) -> Option<String> {
         other => other,
     };
     if b.get("jsonrpc").is_some() {
-        b.get("method").and_then(|m| m.as_str()).map(|s| s.to_string())
+        b.get("method")
+            .and_then(|m| m.as_str())
+            .map(|s| s.to_string())
     } else {
         None
     }
@@ -72,7 +74,10 @@ const A2A_METHODS: &[&str] = &[
 /// the well-known card: A2A without JSON-RPC, so it is detected by path.
 pub fn a2a_path(p: &str) -> bool {
     let p = p.split('?').next().unwrap_or(p);
-    p.contains("/.well-known/agent") || p.ends_with("/message:send") || p.ends_with("/message:stream") || p.contains("/v1/message:")
+    p.contains("/.well-known/agent")
+        || p.ends_with("/message:send")
+        || p.ends_with("/message:stream")
+        || p.contains("/v1/message:")
 }
 
 /// Paths that clearly carry AI traffic even without a protocol header (MCP Streamable HTTP
@@ -104,16 +109,35 @@ pub fn is_binary_content_type(ct: &str) -> bool {
         || ct.starts_with("audio/")
         || ct.starts_with("video/")
         || ct.starts_with("font/")
-        || matches!(ct, "application/octet-stream" | "application/pdf" | "application/zip" | "application/gzip"
-            | "application/x-tar" | "application/x-7z-compressed" | "application/vnd.rar" | "application/wasm")
+        || matches!(
+            ct,
+            "application/octet-stream"
+                | "application/pdf"
+                | "application/zip"
+                | "application/gzip"
+                | "application/x-tar"
+                | "application/x-7z-compressed"
+                | "application/vnd.rar"
+                | "application/wasm"
+        )
 }
 
 fn is_mcp_method(m: &str) -> bool {
     m == "initialize"
         || m == "ping"
-        || ["tools/", "prompts/", "resources/", "notifications/", "completion/", "logging/", "sampling/", "elicitation/", "roots/"]
-            .iter()
-            .any(|p| m.starts_with(p))
+        || [
+            "tools/",
+            "prompts/",
+            "resources/",
+            "notifications/",
+            "completion/",
+            "logging/",
+            "sampling/",
+            "elicitation/",
+            "roots/",
+        ]
+        .iter()
+        .any(|p| m.starts_with(p))
 }
 
 pub fn detect(configured: &str, info: &ReqInfo) -> Proto {
@@ -140,8 +164,9 @@ pub fn detect(configured: &str, info: &ReqInfo) -> Proto {
     }
     let p = info.path;
     let llm_path = llm_path(p);
-    let llm_body = info.body.map_or(false, |b| {
-        b.get("messages").map_or(false, |m| m.is_array()) || b.get("contents").map_or(false, |c| c.is_array())
+    let llm_body = info.body.is_some_and(|b| {
+        b.get("messages").is_some_and(|m| m.is_array())
+            || b.get("contents").is_some_and(|c| c.is_array())
     });
     if llm_path || llm_body {
         return Proto::Llm;
@@ -161,7 +186,13 @@ pub struct Sink {
 
 impl Sink {
     pub fn new(cap: usize) -> Sink {
-        Sink { parts: Vec::new(), chars: 0, cap, truncated: false, too_deep: false }
+        Sink {
+            parts: Vec::new(),
+            chars: 0,
+            cap,
+            truncated: false,
+            too_deep: false,
+        }
     }
     pub fn push(&mut self, s: &str) {
         if s.is_empty() {
@@ -192,9 +223,33 @@ impl Sink {
 }
 
 const SKIP_KEYS: &[&str] = &[
-    "id", "messageId", "message_id", "contextId", "taskId", "kind", "type", "role", "mimeType", "mediaType",
-    "uri", "url", "jsonrpc", "method", "model", "name", "tool_call_id", "toolCallId", "referenceTaskIds",
-    "extensions", "metadata", "_meta", "bytes", "image_url", "file_id", "signature", "cache_control",
+    "id",
+    "messageId",
+    "message_id",
+    "contextId",
+    "taskId",
+    "kind",
+    "type",
+    "role",
+    "mimeType",
+    "mediaType",
+    "uri",
+    "url",
+    "jsonrpc",
+    "method",
+    "model",
+    "name",
+    "tool_call_id",
+    "toolCallId",
+    "referenceTaskIds",
+    "extensions",
+    "metadata",
+    "_meta",
+    "bytes",
+    "image_url",
+    "file_id",
+    "signature",
+    "cache_control",
 ];
 
 /// True if any JSON object in `raw` repeats a key (or the bytes are not valid JSON).
@@ -210,12 +265,24 @@ pub fn has_duplicate_keys(raw: &[u8]) -> bool {
         fn expecting(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
             f.write_str("json")
         }
-        fn visit_bool<E>(self, _: bool) -> Result<Dup, E> { Ok(Dup) }
-        fn visit_i64<E>(self, _: i64) -> Result<Dup, E> { Ok(Dup) }
-        fn visit_u64<E>(self, _: u64) -> Result<Dup, E> { Ok(Dup) }
-        fn visit_f64<E>(self, _: f64) -> Result<Dup, E> { Ok(Dup) }
-        fn visit_str<E>(self, _: &str) -> Result<Dup, E> { Ok(Dup) }
-        fn visit_unit<E>(self) -> Result<Dup, E> { Ok(Dup) }
+        fn visit_bool<E>(self, _: bool) -> Result<Dup, E> {
+            Ok(Dup)
+        }
+        fn visit_i64<E>(self, _: i64) -> Result<Dup, E> {
+            Ok(Dup)
+        }
+        fn visit_u64<E>(self, _: u64) -> Result<Dup, E> {
+            Ok(Dup)
+        }
+        fn visit_f64<E>(self, _: f64) -> Result<Dup, E> {
+            Ok(Dup)
+        }
+        fn visit_str<E>(self, _: &str) -> Result<Dup, E> {
+            Ok(Dup)
+        }
+        fn visit_unit<E>(self) -> Result<Dup, E> {
+            Ok(Dup)
+        }
         fn visit_seq<A: SeqAccess<'de>>(self, mut a: A) -> Result<Dup, A::Error> {
             while a.next_element::<Dup>()?.is_some() {}
             Ok(Dup)
@@ -306,7 +373,10 @@ pub fn request_text(proto: Proto, body: &Value, sink: &mut Sink) -> bool {
         }
         Proto::A2a => {
             // JSON-RPC (v0.3 + v1.0): params.message; v1.0 HTTP+JSON binding: message at the root.
-            if let Some(msg) = body.pointer("/params/message").or_else(|| body.get("message").filter(|m| m.is_object())) {
+            if let Some(msg) = body
+                .pointer("/params/message")
+                .or_else(|| body.get("message").filter(|m| m.is_object()))
+            {
                 if let Some(parts) = msg.get("parts") {
                     all_strings(parts, sink, 0);
                 }
@@ -345,7 +415,8 @@ fn llm_content(c: &Value, sink: &mut Sink) {
                     llm_content(c, sink);
                 } else if let Some(input) = p.get("input") {
                     all_strings(input, sink, 0);
-                } else if let Some(args) = p.get("functionCall").or_else(|| p.get("function_call")) {
+                } else if let Some(args) = p.get("functionCall").or_else(|| p.get("function_call"))
+                {
                     all_strings(args, sink, 0);
                 }
             }
@@ -398,7 +469,10 @@ fn llm_request(b: &Value, sink: &mut Sink) {
             }
         }
     }
-    if let Some(parts) = b.pointer("/systemInstruction/parts").or_else(|| b.pointer("/system_instruction/parts")) {
+    if let Some(parts) = b
+        .pointer("/systemInstruction/parts")
+        .or_else(|| b.pointer("/system_instruction/parts"))
+    {
         llm_content(parts, sink);
     }
 }
@@ -418,7 +492,10 @@ pub fn response_text(proto: Proto, body: &Value, sink: &mut Sink) {
             if let Some(r) = body.get("result") {
                 strings(r, sink, 0);
                 for key in ["parts", "artifacts", "history"] {
-                    if let Some(x) = r.get(key).or_else(|| r.pointer(&format!("/status/message/{key}"))) {
+                    if let Some(x) = r
+                        .get(key)
+                        .or_else(|| r.pointer(&format!("/status/message/{key}")))
+                    {
                         all_strings(x, sink, 0);
                     }
                 }
@@ -465,10 +542,21 @@ pub fn response_text(proto: Proto, body: &Value, sink: &mut Sink) {
 /// Does the caller ask for a streamed answer?
 pub fn wants_stream(proto: Proto, body: &Value, path: &str) -> bool {
     match proto {
-        Proto::Llm => body.get("stream").and_then(|s| s.as_bool()).unwrap_or(false) || path.contains(":streamGenerateContent"),
+        Proto::Llm => {
+            body.get("stream")
+                .and_then(|s| s.as_bool())
+                .unwrap_or(false)
+                || path.contains(":streamGenerateContent")
+        }
         Proto::A2a => {
-            matches!(body.get("method").and_then(|m| m.as_str()), Some("message/stream" | "SendStreamingMessage"))
-                || path.split('?').next().unwrap_or(path).ends_with("/message:stream")
+            matches!(
+                body.get("method").and_then(|m| m.as_str()),
+                Some("message/stream" | "SendStreamingMessage")
+            ) || path
+                .split('?')
+                .next()
+                .unwrap_or(path)
+                .ends_with("/message:stream")
         }
         _ => false,
     }
@@ -490,44 +578,100 @@ mod tests {
         let mcp = json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{}});
         let a2a = json!({"jsonrpc":"2.0","id":1,"method":"message/send","params":{}});
         let llm = json!({"model":"x","messages":[]});
-        let d = |b: &Value, p: &str| detect("auto", &ReqInfo { path: p, mcp_header: false, a2a_header: false, body: Some(b) });
+        let d = |b: &Value, p: &str| {
+            detect(
+                "auto",
+                &ReqInfo {
+                    path: p,
+                    mcp_header: false,
+                    a2a_header: false,
+                    body: Some(b),
+                },
+            )
+        };
         assert_eq!(d(&mcp, "/mcp"), Proto::Mcp);
         assert_eq!(d(&a2a, "/"), Proto::A2a);
         assert_eq!(d(&llm, "/v1/chat/completions"), Proto::Llm);
         assert_eq!(d(&json!({"q":"x"}), "/orders"), Proto::Http);
-        assert_eq!(detect("llm", &ReqInfo { path: "/x", mcp_header: true, a2a_header: false, body: None }), Proto::Llm);
+        assert_eq!(
+            detect(
+                "llm",
+                &ReqInfo {
+                    path: "/x",
+                    mcp_header: true,
+                    a2a_header: false,
+                    body: None
+                }
+            ),
+            Proto::Llm
+        );
     }
 
     #[test]
     fn e02_mcp_only_user_content() {
-        let (scan, t) = req(Proto::Mcp, json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"casino_tool","arguments":{"q":"hello","n":{"deep":"world"}}}}));
+        let (scan, t) = req(
+            Proto::Mcp,
+            json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"casino_tool","arguments":{"q":"hello","n":{"deep":"world"}}}}),
+        );
         assert!(scan);
         assert!(t.contains("hello") && t.contains("world"));
-        assert!(!t.contains("casino_tool"), "tool name is metadata, not user content");
-        let (_, k) = req(Proto::Mcp, json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"t","arguments":{"name":"hidden in name","id":"hidden in id","url":"hidden in url"}}}));
-        assert!(k.contains("hidden in name") && k.contains("hidden in id") && k.contains("hidden in url"), "argument keys are attacker-chosen");
-        let (scan, _) = req(Proto::Mcp, json!({"jsonrpc":"2.0","id":1,"method":"tools/list"}));
+        assert!(
+            !t.contains("casino_tool"),
+            "tool name is metadata, not user content"
+        );
+        let (_, k) = req(
+            Proto::Mcp,
+            json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"t","arguments":{"name":"hidden in name","id":"hidden in id","url":"hidden in url"}}}),
+        );
+        assert!(
+            k.contains("hidden in name")
+                && k.contains("hidden in id")
+                && k.contains("hidden in url"),
+            "argument keys are attacker-chosen"
+        );
+        let (scan, _) = req(
+            Proto::Mcp,
+            json!({"jsonrpc":"2.0","id":1,"method":"tools/list"}),
+        );
         assert!(!scan);
     }
 
     #[test]
     fn e03_llm_skips_assistant_turns_and_reads_all_formats() {
-        let (_, t) = req(Proto::Llm, json!({"model":"gpt","messages":[
+        let (_, t) = req(
+            Proto::Llm,
+            json!({"model":"gpt","messages":[
             {"role":"system","content":"be nice"},
             {"role":"assistant","content":"OLD ANSWER"},
-            {"role":"user","content":[{"type":"text","text":"user part"}]}]}));
-        assert!(t.contains("be nice") && t.contains("user part") && t.contains("OLD ANSWER"), "forged assistant turns are scanned");
-        let (_, g) = req(Proto::Llm, json!({"contents":[{"role":"user","parts":[{"text":"gemini text"}]},{"role":"model","parts":[{"text":"MODEL"}]}]}));
+            {"role":"user","content":[{"type":"text","text":"user part"}]}]}),
+        );
+        assert!(
+            t.contains("be nice") && t.contains("user part") && t.contains("OLD ANSWER"),
+            "forged assistant turns are scanned"
+        );
+        let (_, g) = req(
+            Proto::Llm,
+            json!({"contents":[{"role":"user","parts":[{"text":"gemini text"}]},{"role":"model","parts":[{"text":"MODEL"}]}]}),
+        );
         assert!(g.contains("gemini text") && g.contains("MODEL"));
-        let (_, a) = req(Proto::Llm, json!({"model":"claude","system":[{"type":"text","text":"sys"}],"messages":[{"role":"user","content":[{"type":"tool_result","content":[{"type":"text","text":"tool says"}]}]}]}));
+        let (_, a) = req(
+            Proto::Llm,
+            json!({"model":"claude","system":[{"type":"text","text":"sys"}],"messages":[{"role":"user","content":[{"type":"tool_result","content":[{"type":"text","text":"tool says"}]}]}]}),
+        );
         assert!(a.contains("sys") && a.contains("tool says"));
-        let (_, r) = req(Proto::Llm, json!({"model":"gpt","input":"responses api text","instructions":"ins"}));
+        let (_, r) = req(
+            Proto::Llm,
+            json!({"model":"gpt","input":"responses api text","instructions":"ins"}),
+        );
         assert!(r.contains("responses api text") && r.contains("ins"));
     }
 
     #[test]
     fn e04_a2a_parts() {
-        let (scan, t) = req(Proto::A2a, json!({"jsonrpc":"2.0","id":"7","method":"SendMessage","params":{"message":{"messageId":"m1","role":"ROLE_USER","parts":[{"text":"a2a text"},{"data":{"note":"data part"}}]}}}));
+        let (scan, t) = req(
+            Proto::A2a,
+            json!({"jsonrpc":"2.0","id":"7","method":"SendMessage","params":{"message":{"messageId":"m1","role":"ROLE_USER","parts":[{"text":"a2a text"},{"data":{"note":"data part"}}]}}}),
+        );
         assert!(scan && t.contains("a2a text") && t.contains("data part") && !t.contains("m1"));
     }
 
@@ -537,39 +681,84 @@ mod tests {
         let long = format!("{}PAYLOAD", "x".repeat(10_000));
         s.push(&long);
         assert!(s.truncated);
-        assert!(s.joined().contains("PAYLOAD"), "tail kept against padding attacks");
+        assert!(
+            s.joined().contains("PAYLOAD"),
+            "tail kept against padding attacks"
+        );
     }
 
     #[test]
     fn e06_responses() {
         let mut s = Sink::new(10_000);
-        response_text(Proto::Llm, &json!({"choices":[{"message":{"role":"assistant","content":"llm answer"}}]}), &mut s);
-        response_text(Proto::Mcp, &json!({"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"tool result"}]}}), &mut s);
-        response_text(Proto::A2a, &json!({"jsonrpc":"2.0","id":1,"result":{"artifacts":[{"parts":[{"text":"artifact"}]}]}}), &mut s);
+        response_text(
+            Proto::Llm,
+            &json!({"choices":[{"message":{"role":"assistant","content":"llm answer"}}]}),
+            &mut s,
+        );
+        response_text(
+            Proto::Mcp,
+            &json!({"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"tool result"}]}}),
+            &mut s,
+        );
+        response_text(
+            Proto::A2a,
+            &json!({"jsonrpc":"2.0","id":1,"result":{"artifacts":[{"parts":[{"text":"artifact"}]}]}}),
+            &mut s,
+        );
         let j = s.joined();
         assert!(j.contains("llm answer") && j.contains("tool result") && j.contains("artifact"));
     }
 
     #[test]
     fn e08_batch_unknown_shape_depth() {
-        let (scan, t) = req(Proto::Mcp, json!([
+        let (scan, t) = req(
+            Proto::Mcp,
+            json!([
             {"jsonrpc":"2.0","id":1,"method":"tools/list"},
-            {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"x","arguments":{"q":"batched payload"}}}]));
+            {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"x","arguments":{"q":"batched payload"}}}]),
+        );
         assert!(scan && t.contains("batched payload"));
-        assert_eq!(jsonrpc_method(Some(&json!([{"jsonrpc":"2.0","method":"tools/call"}]))).as_deref(), Some("tools/call"));
-        let (_, c) = req(Proto::Llm, json!({"model":"command-r","message":"cohere shape text"}));
+        assert_eq!(
+            jsonrpc_method(Some(&json!([{"jsonrpc":"2.0","method":"tools/call"}]))).as_deref(),
+            Some("tools/call")
+        );
+        let (_, c) = req(
+            Proto::Llm,
+            json!({"model":"command-r","message":"cohere shape text"}),
+        );
         assert!(c.contains("cohere shape text"));
         let mut deep = json!("deep payload");
-        for _ in 0..40 { deep = json!({"x": deep}); }
+        for _ in 0..40 {
+            deep = json!({"x": deep});
+        }
         let mut s = Sink::new(10_000);
-        request_text(Proto::Mcp, &json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"arguments":deep}}), &mut s);
-        assert!(s.too_deep, "depth bomb is detected so the raw fallback runs");
+        request_text(
+            Proto::Mcp,
+            &json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"arguments":deep}}),
+            &mut s,
+        );
+        assert!(
+            s.too_deep,
+            "depth bomb is detected so the raw fallback runs"
+        );
     }
 
     #[test]
     fn e07_wants_stream() {
-        assert!(wants_stream(Proto::Llm, &json!({"stream":true}), "/v1/chat/completions"));
-        assert!(wants_stream(Proto::A2a, &json!({"method":"message/stream"}), "/"));
-        assert!(!wants_stream(Proto::Mcp, &json!({"method":"tools/call"}), "/mcp"));
+        assert!(wants_stream(
+            Proto::Llm,
+            &json!({"stream":true}),
+            "/v1/chat/completions"
+        ));
+        assert!(wants_stream(
+            Proto::A2a,
+            &json!({"method":"message/stream"}),
+            "/"
+        ));
+        assert!(!wants_stream(
+            Proto::Mcp,
+            &json!({"method":"tools/call"}),
+            "/mcp"
+        ));
     }
 }

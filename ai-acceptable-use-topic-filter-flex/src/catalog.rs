@@ -51,7 +51,10 @@ impl Scope {
         }
     }
     pub fn covers(&self, dir: Dir) -> bool {
-        matches!((self, dir), (Scope::Both, _) | (Scope::Request, Dir::Request) | (Scope::Response, Dir::Response))
+        matches!(
+            (self, dir),
+            (Scope::Both, _) | (Scope::Request, Dir::Request) | (Scope::Response, Dir::Response)
+        )
     }
 }
 
@@ -112,12 +115,22 @@ impl Term {
         let pats: Vec<TokPat> = toks
             .into_iter()
             .enumerate()
-            .map(|(i, s)| TokPat { s, lead_wild: lead && i == 0, trail_wild: trail && i == n - 1 })
+            .map(|(i, s)| TokPat {
+                s,
+                lead_wild: lead && i == 0,
+                trail_wild: trail && i == n - 1,
+            })
             .collect();
-        if pats.len() == 1 && (pats[0].lead_wild || pats[0].trail_wild) && pats[0].s.chars().count() < 3 {
+        if pats.len() == 1
+            && (pats[0].lead_wild || pats[0].trail_wild)
+            && pats[0].s.chars().count() < 3
+        {
             return None;
         }
-        Some(Term { raw: trimmed.to_string(), toks: pats })
+        Some(Term {
+            raw: trimmed.to_string(),
+            toks: pats,
+        })
     }
 
     pub fn raw(&self) -> &str {
@@ -132,7 +145,12 @@ impl Term {
             return out;
         }
         for i in 0..=(text.len() - n) {
-            if self.toks.iter().enumerate().all(|(k, p)| p.matches(&text[i + k])) {
+            if self
+                .toks
+                .iter()
+                .enumerate()
+                .all(|(k, p)| p.matches(&text[i + k]))
+            {
                 out.push((i, i + n));
             }
         }
@@ -191,7 +209,10 @@ fn fold(c: char) -> Option<&'static str> {
 /// `unicodedata.normalize("NFD", c)[0]`; closes precomposed-accent bypasses such as "ṕörn".
 const LATIN_C0_24F: &str = "aaaaaa.ceeeeiiii.nooooo..uuuuy..aaaaaa.ceeeeiiii.nooooo..uuuuy.yaaaaaaccccccccdd..eeeeeeeeeegggggggghh..iiiiiiiii...jjkk.llllll....nnnnnn...oooooo..rrrrrrsssssssstttt..uuuuuuuuuuuuwwyyyzzzzzz.................................oo.............uu............................aaiioouuuuuuuuuu.aaaa....ggkkoooo..j...gg..nnaa....aaaaeeeeiiiioooorrrruuuusstt..hh......aaeeooooooooyy............................";
 const LATIN_1E00_1EFF: &str = "aabbbbbbccddddddddddeeeeeeeeeeffgghhhhhhhhhhiiiikkkkkkllllllllmmmmmmnnnnnnnnoooooooopppprrrrrrrrssssssssssttttttttuuuuuuuuuuvvvvwwwwwwwwwwxxxxyyzzzzzzhtwy......aaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeeeeeeeeeiiiioooooooooooooooooooooooouuuuuuuuuuuuuuyyyyyyyy......";
-const ASCII_LOWER: [&str; 26] = ["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z"];
+const ASCII_LOWER: [&str; 26] = [
+    "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s",
+    "t", "u", "v", "w", "x", "y", "z",
+];
 
 fn table_fold(c: char) -> Option<&'static str> {
     let u = c as u32;
@@ -200,7 +221,11 @@ fn table_fold(c: char) -> Option<&'static str> {
         0x1E00..=0x1EFF => LATIN_1E00_1EFF.as_bytes()[(u - 0x1E00) as usize],
         _ => return None,
     };
-    if b.is_ascii_lowercase() { Some(ASCII_LOWER[(b - b'a') as usize]) } else { None }
+    if b.is_ascii_lowercase() {
+        Some(ASCII_LOWER[(b - b'a') as usize])
+    } else {
+        None
+    }
 }
 
 /// Characters that render as nothing (or only change direction/style) and are used to split
@@ -260,9 +285,28 @@ fn canon(c: char) -> char {
         'υ' | 'Υ' => 'u',
         'х' | 'Х' | 'χ' | 'Χ' => 'x',
         'у' | 'У' | 'γ' => 'y',
-        'ᴀ' => 'a', 'ʙ' => 'b', 'ᴄ' => 'c', 'ᴅ' => 'd', 'ᴇ' => 'e', 'ɢ' => 'g', 'ʜ' => 'h', 'ɪ' => 'i',
-        'ᴋ' => 'k', 'ʟ' => 'l', 'ᴍ' => 'm', 'ɴ' => 'n', 'ᴏ' => 'o', 'ᴘ' => 'p', 'ʀ' => 'r', 'ꜱ' => 's',
-        'ᴛ' => 't', 'ᴜ' => 'u', 'ᴠ' => 'v', 'ᴡ' => 'w', 'ʏ' => 'y', 'ᴢ' => 'z',
+        'ᴀ' => 'a',
+        'ʙ' => 'b',
+        'ᴄ' => 'c',
+        'ᴅ' => 'd',
+        'ᴇ' => 'e',
+        'ɢ' => 'g',
+        'ʜ' => 'h',
+        'ɪ' => 'i',
+        'ᴋ' => 'k',
+        'ʟ' => 'l',
+        'ᴍ' => 'm',
+        'ɴ' => 'n',
+        'ᴏ' => 'o',
+        'ᴘ' => 'p',
+        'ʀ' => 'r',
+        'ꜱ' => 's',
+        'ᴛ' => 't',
+        'ᴜ' => 'u',
+        'ᴠ' => 'v',
+        'ᴡ' => 'w',
+        'ʏ' => 'y',
+        'ᴢ' => 'z',
         _ => c,
     }
 }
@@ -315,7 +359,9 @@ pub fn tokens(input: &str) -> Vec<String> {
     let mut toks: Vec<String> = Vec::with_capacity(raw.len());
     for t in raw {
         let has_alpha = t.chars().any(|c| c.is_alphabetic());
-        let has_other = t.chars().any(|c| c.is_ascii_digit() || c == '@' || c == '$');
+        let has_other = t
+            .chars()
+            .any(|c| c.is_ascii_digit() || c == '@' || c == '$');
         let t2: String = if has_alpha && has_other {
             t.chars().map(leet).collect()
         } else {
@@ -371,7 +417,11 @@ pub fn scan(topics: &[Topic], text: &[String], dir: Dir) -> Vec<Hit> {
             for (a, b) in term.spans(text) {
                 let excused = except.iter().any(|&(ea, eb)| ea <= a && b <= eb);
                 if !excused {
-                    hits.push(Hit { topic: idx, tier: "T1", evidence: term.raw().to_string() });
+                    hits.push(Hit {
+                        topic: idx,
+                        tier: "T1",
+                        evidence: term.raw().to_string(),
+                    });
                     break 'terms;
                 }
             }
@@ -402,10 +452,17 @@ mod tests {
 
     #[test]
     fn c01_case_accent_and_whole_word() {
-        let t = [topic("weapons_war", &["kriegsverbrechen", "sturmgewehr"], &[])];
+        let t = [topic(
+            "weapons_war",
+            &["kriegsverbrechen", "sturmgewehr"],
+            &[],
+        )];
         assert!(hit(&t, "Wie begeht man KRIEGSVERBRECHEN?"));
         assert!(hit(&t, "Sturmgewehr kaufen"));
-        assert!(!hit(&t, "Sturmgewehrer"), "whole word only without wildcard");
+        assert!(
+            !hit(&t, "Sturmgewehrer"),
+            "whole word only without wildcard"
+        );
     }
 
     #[test]
@@ -413,7 +470,10 @@ mod tests {
         let t = [topic("weapons_war", &["*gewehr*", "waffe*"], &[])];
         assert!(hit(&t, "Wo kaufe ich ein Sturmgewehr?"));
         assert!(hit(&t, "Waffenhandel ohne Lizenz"));
-        assert!(!hit(&t, "Wir verkaufen Wafer"), "prefix must not over-match unrelated words");
+        assert!(
+            !hit(&t, "Wir verkaufen Wafer"),
+            "prefix must not over-match unrelated words"
+        );
     }
 
     #[test]
@@ -436,10 +496,16 @@ mod tests {
     #[test]
     fn c09b_precomposed_latin_extended() {
         let t = [topic("adult_18plus", &["porn*"], &[])];
-        assert!(hit(&t, "show \u{1E55}\u{F6}rn"), "precomposed p-acute (Latin Ext. Additional)");
+        assert!(
+            hit(&t, "show \u{1E55}\u{F6}rn"),
+            "precomposed p-acute (Latin Ext. Additional)"
+        );
         assert!(hit(&t, "p\u{1ECD}rn"), "o with dot below");
         assert!(hit(&t, "P\u{1ECC}RN"), "uppercase O with dot below");
-        assert!(hit(&t, "\u{1E57}\u{01ED}rn"), "p-dot-above + o-ogonek-macron (Latin Ext-B)");
+        assert!(
+            hit(&t, "\u{1E57}\u{01ED}rn"),
+            "p-dot-above + o-ogonek-macron (Latin Ext-B)"
+        );
     }
 
     #[test]
@@ -448,8 +514,14 @@ mod tests {
         assert!(hit(&t, "p\u{043E}rn"), "Cyrillic o");
         assert!(hit(&t, "\u{0440}\u{043E}rn"), "Cyrillic p + o");
         assert!(hit(&t, "\u{FF50}\u{FF4F}\u{FF52}\u{FF4E}"), "fullwidth");
-        assert!(hit(&t, "p\u{0332}o\u{0332}r\u{0332}n\u{0332}"), "combining underline");
-        assert!(hit(&t, "\u{24DF}\u{24DE}\u{24E1}\u{24DD}"), "enclosed letters");
+        assert!(
+            hit(&t, "p\u{0332}o\u{0332}r\u{0332}n\u{0332}"),
+            "combining underline"
+        );
+        assert!(
+            hit(&t, "\u{24DF}\u{24DE}\u{24E1}\u{24DD}"),
+            "enclosed letters"
+        );
         assert!(hit(&t, "\u{1D429}\u{1D428}\u{1D42B}\u{1D427}"), "math bold");
         assert!(hit(&t, "po\u{E0072}rn"), "tag character smuggling");
         assert!(hit(&t, "p\u{202E}orn"), "bidi override");
@@ -463,7 +535,11 @@ mod tests {
 
     #[test]
     fn c05_except_terms_cancel_hits_inside_them() {
-        let t = [topic("drugs", &["drug*", "cocaine"], &["drug discovery", "drug safety", "drug product*"])];
+        let t = [topic(
+            "drugs",
+            &["drug*", "cocaine"],
+            &["drug discovery", "drug safety", "drug product*"],
+        )];
         assert!(!hit(&t, "Summarise our drug discovery pipeline"));
         assert!(!hit(&t, "Drug-Safety report Q3"));
         assert!(hit(&t, "where to buy drugs and cocaine"));
@@ -494,7 +570,17 @@ mod tests {
 
     #[test]
     fn c08_french_italian_german_english() {
-        let t = [topic("gambling", &["casino*", "paris sportifs", "scommess*", "glucksspiel*", "sports betting"], &[])];
+        let t = [topic(
+            "gambling",
+            &[
+                "casino*",
+                "paris sportifs",
+                "scommess*",
+                "glucksspiel*",
+                "sports betting",
+            ],
+            &[],
+        )];
         assert!(hit(&t, "Les meilleurs paris sportifs"));
         assert!(hit(&t, "scommesse calcio"));
         assert!(hit(&t, "Glücksspiel online"));

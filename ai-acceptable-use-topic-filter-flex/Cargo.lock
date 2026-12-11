@@ -58,7 +58,7 @@ dependencies = [
 
 [[package]]
 name = "ai_acceptable_use_topic_filter"
-version = "1.0.0"
+version = "1.0.2"
 dependencies = [
  "anyhow",
  "chrono",

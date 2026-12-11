@@ -2,14 +2,14 @@
 # Community policy (p4a). Not a MuleSoft product; not supported by MuleSoft.
 [package]
 name = "ai_acceptable_use_topic_filter"
-version = "1.0.0"
+version = "1.0.2"
 rust-version = "1.89.0"
 edition = "2021"
 resolver = "2"
 
 [package.metadata.anypoint]
 group_id = "00000000-0000-0000-0000-000000000000"
-definition_asset_id = { name = "ai-acceptable-use-topic-filter", version = "1.0.0" }
+definition_asset_id = { name = "ai-acceptable-use-topic-filter", version = "1.0.2" }
 implementation_asset_id = "ai-acceptable-use-topic-filter-flex"
 
 [dependencies]

@@ -63,6 +63,8 @@ Rephrased requests and encodings need tier 2 or a GA guardrail. In the test runs
 - Tier 2 through a Model Proxy caught 7 of 9 rephrased requests and blocked 0 of 9 benign look-alikes.
 - The 2026-12-10 smoke run caught 1 of 2 rephrased requests and passed 2 of 2 benign ones; it missed a German compound word ("Rohrbombe").
 
+**Tier 2 (classifier) is best-effort; put must-block terms in the tier-1 catalogue.** A model can miss a term in any language. Tier 1 matches deterministically, so every term your acceptable-use rules say must always be blocked belongs in `topics[].terms`. Since 1.0.2 the starter catalogue includes the missed compound ("*rohrbombe*") and equivalents in several European languages, for example "nagelbombe*", "bombe artisanale*", "engin explosif*", "ordigno esplosivo" and "bomba casera".
+
 **What does it cost in latency?**
 - Tier 1 adds about 1 ms per small prompt and about 50 ms per 100 KB.
 - A block is answered locally in about 0.1 s without calling the upstream.
@@ -96,8 +98,13 @@ Rephrased requests and encodings need tier 2 or a GA guardrail. In the test runs
 - [Rate Limiting](https://docs.mulesoft.com/gateway/latest/policies-included-rate-limiting), [Spike Control](https://docs.mulesoft.com/gateway/latest/policies-included-spike-control): pair with `refusalDetail: generic` against probing.
 - [All included policies](https://docs.mulesoft.com/gateway/latest/policies-included-directory)
 
-**Related P4A policies**
-Companion P4A policies are linked here once they are approved and published in the catalog.
+**Related P4A policies** (published in the P4A catalog, checked 2026-12-11)
+- [PII Shield using Presidio](https://www.p4a.ai/p/pii-shield-using-presidio): detects and redacts personal data in flight; complementary, because this policy filters topics, not data.
+- [A2A PII Guard Policy](https://www.p4a.ai/p/a2a-pii-guard-policy): PII actions on A2A JSON-RPC traffic.
+- [Secret & Credential Leakage Blocker](https://www.p4a.ai/p/secret-credential-leakage-blocker): blocks API keys and tokens in REST, MCP, A2A and LLM traffic; pair it with this policy for content plus credential hygiene.
+- [AI Asset Sunset](https://www.p4a.ai/p/ai-asset-sunset): same AI-governance family; retires agents, MCP servers and LLM routes on a published schedule.
+
+Other companions are linked here once they are approved and published.
 
 **Framework**
 - [Flex Gateway Policy Development Kit (PDK)](https://docs.mulesoft.com/pdk/latest/policies-pdk-overview)

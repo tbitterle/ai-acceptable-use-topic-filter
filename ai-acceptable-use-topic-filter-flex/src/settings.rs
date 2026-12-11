@@ -88,12 +88,20 @@ impl Settings {
             }
             let (except, bad_ex) = compile_terms(t.except_terms.as_deref().unwrap_or(&[]));
             if !bad_ex.is_empty() {
-                warnings.push(format!("topic '{id}': ignored weak/empty exceptTerms {bad_ex:?}"));
+                warnings.push(format!(
+                    "topic '{id}': ignored weak/empty exceptTerms {bad_ex:?}"
+                ));
             }
             topics.push(Topic {
                 id,
                 label: t.label.chars().take(80).collect(),
-                description: t.description.clone().unwrap_or_default().chars().take(400).collect(),
+                description: t
+                    .description
+                    .clone()
+                    .unwrap_or_default()
+                    .chars()
+                    .take(400)
+                    .collect(),
                 action: Action::parse(t.action.as_deref()),
                 scope: Scope::parse(t.scope.as_deref()),
                 terms,
@@ -113,11 +121,17 @@ impl Settings {
                     until: d.with_timezone(&Utc),
                 }),
                 // Fail safe: an exemption that cannot be parsed is NOT granted.
-                _ => warnings.push(format!("exemption for '{}' ignored (bad clientId or until)", e.client_id)),
+                _ => warnings.push(format!(
+                    "exemption for '{}' ignored (bad clientId or until)",
+                    e.client_id
+                )),
             }
             for tid in &e.topics {
                 if tid != "*" && !topics.iter().any(|t| &t.id == tid) {
-                    warnings.push(format!("exemption for '{}' names unknown topic '{tid}'", e.client_id));
+                    warnings.push(format!(
+                        "exemption for '{}' names unknown topic '{tid}'",
+                        e.client_id
+                    ));
                 }
             }
         }
@@ -128,10 +142,13 @@ impl Settings {
             _ => ClassifierMode::Off,
         };
         if classifier_mode != ClassifierMode::Off && c.classifier_url.is_none() {
-            warnings.push("classifierMode is on but classifierUrl is missing: tier 2 disabled".into());
+            warnings
+                .push("classifierMode is on but classifierUrl is missing: tier 2 disabled".into());
         }
         if classifier_mode == ClassifierMode::Off && topics.iter().any(|t| t.terms.is_empty()) {
-            warnings.push("some topics have no terms and the classifier is off: they can never match".into());
+            warnings.push(
+                "some topics have no terms and the classifier is off: they can never match".into(),
+            );
         }
         let (unscannable, unscannable_pass) = pass_or(c.unscannable_action.as_deref(), "flag");
         let (streaming, streaming_pass) = pass_or(c.streaming_response_action.as_deref(), "pass");
@@ -221,9 +238,11 @@ impl Settings {
     /// Exemptions only ever match an authenticated client id and are capped by `until`.
     pub fn exempt(&self, client_id: Option<&str>, topic_id: &str, now: DateTime<Utc>) -> bool {
         let Some(cid) = client_id else { return false };
-        self.exemptions
-            .iter()
-            .any(|e| e.client_id == cid && now < e.until && e.topics.iter().any(|t| t == "*" || t == topic_id))
+        self.exemptions.iter().any(|e| {
+            e.client_id == cid
+                && now < e.until
+                && e.topics.iter().any(|t| t == "*" || t == topic_id)
+        })
     }
 }
 
@@ -239,24 +258,36 @@ mod tests {
 
     #[test]
     fn s01_log_identity_modes() {
-        assert_eq!(settings("plain").log_identity(Some("hr-bot")).as_deref(), Some("hr-bot"));
+        assert_eq!(
+            settings("plain").log_identity(Some("hr-bot")).as_deref(),
+            Some("hr-bot")
+        );
         assert_eq!(settings("none").log_identity(Some("hr-bot")), None);
         let h = settings("hash").log_identity(Some("hr-bot")).unwrap();
         assert!(h.starts_with("h:") && !h.contains("hr-bot"));
-        assert_eq!(settings("hash").log_identity(Some("hr-bot")).unwrap(), h, "stable for correlation");
+        assert_eq!(
+            settings("hash").log_identity(Some("hr-bot")).unwrap(),
+            h,
+            "stable for correlation"
+        );
     }
 
     #[test]
     fn s02_invalid_catalogue_rejected() {
         let dup: Config = serde_json::from_value(serde_json::json!({
-            "topics":[{"id":"t","label":"T"},{"id":"t","label":"T2"}]})).unwrap();
+            "topics":[{"id":"t","label":"T"},{"id":"t","label":"T2"}]}))
+        .unwrap();
         assert!(Settings::from_config(&dup).is_err());
         let empty: Config = serde_json::from_value(serde_json::json!({"topics":[]})).unwrap();
         assert!(Settings::from_config(&empty).is_err());
         let bad_ex: Config = serde_json::from_value(serde_json::json!({
             "topics":[{"id":"t","label":"T","terms":["abc"]}],
-            "exemptions":[{"clientId":"a","topics":["t"],"until":"next tuesday"}]})).unwrap();
+            "exemptions":[{"clientId":"a","topics":["t"],"until":"next tuesday"}]}))
+        .unwrap();
         let s = Settings::from_config(&bad_ex).unwrap();
-        assert!(s.exemptions.is_empty(), "unparsable exemption is NOT granted");
+        assert!(
+            s.exemptions.is_empty(),
+            "unparsable exemption is NOT granted"
+        );
     }
 }

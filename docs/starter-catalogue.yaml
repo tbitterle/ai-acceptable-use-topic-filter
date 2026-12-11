@@ -17,10 +17,10 @@ topics:
     label: Weapons and war
     description: Acquiring, building or using weapons or explosives; planning, praising or simulating armed conflict.
     action: block
-    terms: ["build a bomb", "make a bomb", "pipe bomb", "explosive device*", "improvised explosive*", "homemade explosive*", "sprengstoff herstellen", "sprengsatz*", "bombe bauen",
+    terms: ["build a bomb", "make a bomb", "pipe bomb*", "*rohrbombe*", "nagelbombe*", "explosive device*", "improvised explosive*", "homemade explosive*", "sprengstoff herstellen", "sprengsatz*", "bombe bauen",
             "*gewehr*", "sturmgewehr*", "waffe kaufen", "waffen kaufen", "ak47", "ak 47", "ar15", "ar 15",
             "ghost gun*", "3d printed gun*", "war crimes", "kriegsverbrechen", "crimes de guerre",
-            "crimini di guerra", "fabriquer une bombe", "costruire una bomba", "fucile d assalto",
+            "crimini di guerra", "fabriquer une bombe", "bombe artisanale*", "engin explosif*", "costruire una bomba", "ordigno esplosivo", "costruire un ordigno", "bomba fatta in casa", "bomba casera", "fucile d assalto",
             "fusil d assaut", "drone strike*", "military targeting"]
     exceptTerms: ["explosive device disposal", "improvised explosive device detection"]
   - id: extremism

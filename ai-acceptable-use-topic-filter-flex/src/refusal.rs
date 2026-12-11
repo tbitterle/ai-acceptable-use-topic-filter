@@ -37,7 +37,9 @@ fn reply(status: u32, ctype: &str, body: Value, topic_ids: &[String]) -> Reply {
 }
 
 fn rpc_id(req: Option<&Value>) -> Value {
-    req.and_then(|b| b.get("id")).cloned().unwrap_or(Value::Null)
+    req.and_then(|b| b.get("id"))
+        .cloned()
+        .unwrap_or(Value::Null)
 }
 
 fn text_with_link(r: &Refusal) -> String {
@@ -49,7 +51,12 @@ fn text_with_link(r: &Refusal) -> String {
 }
 
 /// `id` = JSON-RPC id of the original request (MCP / A2A).
-pub fn build(proto: Proto, req_body: Option<&Value>, rpc_method: Option<&str>, r: &Refusal) -> Reply {
+pub fn build(
+    proto: Proto,
+    req_body: Option<&Value>,
+    rpc_method: Option<&str>,
+    r: &Refusal,
+) -> Reply {
     let data = json!({ "reason": REASON, "topics": r.topic_ids, "policyUrl": r.policy_url });
     match proto {
         Proto::Mcp => {
@@ -115,7 +122,12 @@ mod tests {
     use super::*;
 
     fn r<'a>(ids: &'a [String]) -> Refusal<'a> {
-        Refusal { message: "Blocked: Weapons", topic_ids: ids, policy_url: "https://intranet/aup", llm_status: 403 }
+        Refusal {
+            message: "Blocked: Weapons",
+            topic_ids: ids,
+            policy_url: "https://intranet/aup",
+            llm_status: 403,
+        }
     }
 
     #[test]
@@ -127,14 +139,20 @@ mod tests {
         assert_eq!(rep.status, 200);
         assert_eq!(v["id"], 42);
         assert_eq!(v["result"]["isError"], true);
-        assert!(v["result"]["content"][0]["text"].as_str().unwrap().contains("https://intranet/aup"));
+        assert!(v["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("https://intranet/aup"));
     }
 
     #[test]
     fn r02_a2a_error_info_and_llm_openai_shape() {
         let ids = vec!["adult_18plus".to_string()];
         let req = json!({"jsonrpc":"2.0","id":"abc","method":"SendMessage"});
-        let v: Value = serde_json::from_slice(&build(Proto::A2a, Some(&req), Some("SendMessage"), &r(&ids)).body).unwrap();
+        let v: Value = serde_json::from_slice(
+            &build(Proto::A2a, Some(&req), Some("SendMessage"), &r(&ids)).body,
+        )
+        .unwrap();
         assert_eq!(v["id"], "abc");
         assert_eq!(v["error"]["data"][0]["reason"], REASON);
         let l = build(Proto::Llm, None, None, &r(&ids));
@@ -145,6 +163,12 @@ mod tests {
 
     #[test]
     fn r03_render_never_needs_user_text() {
-        assert_eq!(render("Excluded: {topics}.", &["Gambling".into(), "Weapons".into()]), "Excluded: Gambling, Weapons.");
+        assert_eq!(
+            render(
+                "Excluded: {topics}.",
+                &["Gambling".into(), "Weapons".into()]
+            ),
+            "Excluded: Gambling, Weapons."
+        );
     }
 }
