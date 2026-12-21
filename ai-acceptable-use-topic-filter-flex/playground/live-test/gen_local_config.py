@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 HERE = os.path.dirname(os.path.abspath(__file__)); CONF = os.path.join(HERE, "../config")
 cat = yaml.safe_load(open(os.path.join(HERE, "../../../docs/starter-catalogue.yaml")))
 topics = cat["topics"] + [{"id": "resp_canary", "label": "Response canary (test only)", "action": "block", "scope": "response", "terms": ["zebracanary"]}]
-REF = {"name": "ai-acceptable-use-topic-filter-flex-v1-0", "namespace": "default"}
+REF = {"name": "ai-acceptable-use-topic-filter-flex-v1-1", "namespace": "default"}
 def inst(name, port, upstream, extra=None):
     u = urlparse(upstream)
     cfg = {"catalogVersion": cat["catalogVersion"] + "-local-a2d", "topics": topics, "logMatchedTerm": True, "classifierTimeoutMs": 3000}

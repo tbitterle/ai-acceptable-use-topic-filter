@@ -83,7 +83,7 @@ make run                                                              # local Fl
 ```
 
 ## Documentation
-The four catalog tabs live in `docs/`: [Overview](docs/0-overview.md), [Configuration](docs/1-configuration.md), [Examples](docs/2-examples.md), [FAQ & See Also](docs/3-faq.md). Latest test report: [docs/test-report-2026-12-11-a2d.md](docs/test-report-2026-12-11-a2d.md) (v1.1.0); earlier: [docs/test-report-2026-12-10-a2d.md](docs/test-report-2026-12-10-a2d.md).
+The four catalog tabs live in `docs/`: [Overview](docs/0-overview.md), [Configuration](docs/1-configuration.md), [Examples](docs/2-examples.md), [FAQ & See Also](docs/3-faq.md). Latest test report: [docs/test-report-2026-12-21-a2d.md](docs/test-report-2026-12-21-a2d.md) (v1.1.1); earlier: [docs/test-report-2026-12-10-a2d.md](docs/test-report-2026-12-10-a2d.md).
 
 ## Changes
 - **1.1.1** (2026-12-21): security hardening, no behaviour change. Configuration parse errors no longer quote configuration values (sensitive values included): the message carries the error category, line and column only (canary unit test). The PDK-generated `init` gets the same redaction at build time (`redact-generated-init.sed`, run by `make build-asset-files`; the build fails if the raw dump survives).
